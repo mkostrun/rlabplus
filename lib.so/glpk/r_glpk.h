@@ -79,6 +79,28 @@
 #define RLAB_NAME_GLPK_UNBOUND_ROW    "unbound_row"
 #define RLAB_NAME_GLPK_UNBOUND_COL    "unbound_col"
 
+#define RLAB_ERROR_GLPK_ARG1_LP_LIST      "First argument 'lp' must be glpk-compliant list !"
+#define RLAB_ERROR_GLPK_ARG1_LP_ENTRY_VEC "First argument 'lp' must have entry '%s' real vector !"
+#define RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT "First argument 'lp' must have entry '%s'" \
+   " real or sparse matrix !"
+#define RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT_2COL "First argument 'lp' must have entry '%s'" \
+   " two-column real matrix !"
+#define RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_DIM_MISS "First argument 'lp' : '%s' and '%s'" \
+   " dimension mismatch !"
+#define RLAB_ERROR_GLPK_ARG1_LP_ENTRY_STR "First argument 'lp' must have entry '%s' string scalar !"
+#define RLAB_ERROR_GLPK_UNK_VALUE_STR     RLAB_MSG_SEP "Unknown string value '%s'"
+#define RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_VEC "First argument 'lp' must have entries '%s'" \
+   " or '%s' each integer vector if solving mixed-integer problem !"
+#define RLAB_ERROR_GLPK_ARG2_LP_LIST      "Second argument 'options' must be glpk-compliant list" \
+   " of glpk-solver options"
+#define RLAB_ERROR_GLPK_FILE_NO           "Cannot open input file '%s' for reading: Exiting !"
+#define RLAB_ERROR_GLPK_FILE_NOT_MPS      "Input file '%s' not in MPS format: Exiting !"
+#define RLAB_ERROR_GLPK_FILE_NOT_CPX      "Input file '%s' not in CPX format: Exiting !"
+#define RLAB_ERROR_GLPK_FILE_NOT_GLPK     "Input file '%s' not in GLPK format: Exiting !"
+#define RLAB_ERROR_GLPK_FILE_UNSUPP       "Input file '%s' in unsupported format: Exiting !"
+#define RLAB_ERROR_GLPK_FILE_FAIL         "Reading problem from input file '%s' failed: Exiting !"
+#define RLAB_ERROR_GLPK_STRVAL_UNSUPP     "Unsupported value '%s'"
+#define RLAB_ERROR_GLPK_FILE_OUTPUT_NO    "Cannot open output file '%s' for writing: Exiting !"
 
 // rlabplus extensions: glpk_simplex.c
 extern Ent * ent_glpk_read_file (int nargs, Datum args[]);

@@ -56,20 +56,23 @@
 #define THIS_SOLVER RLAB_NAME_EMBED_GLPK ".read"
 Ent * ent_glpk_read_file (int nargs, Datum args[])
 {
-  Ent *e1=0, *e2=0, *E;
-  int i, j, k;
-  MDR *x1, *x2, *x3, *x4=0, *x5=0;
-  MSR *sret;
-  char *s1 = 0, *s2 = 0;
-  Btree *bw;
+  Ent *e1=NULL, *e2=NULL, *E=NULL;
+  int i=0, j=0, k=0;
+  MDR *x1=NULL, *x2=NULL, *x3=NULL, *x4=NULL, *x5=NULL;
+  MSR *sret=NULL;
+  char *s1=0, *s2=0;
+  Btree *bw=btree_Create ();
 
-  glp_prob *lpx_lp = 0;
-  int nr, nc;
+  glp_prob *lpx_lp=NULL;
+  int nr=-1, nc=-1;
 
   FILE *fptr=0;
 
   if (nargs > 2 || nargs == 0)
-  { rerror (THIS_SOLVER ": requires one or two arguments"); }
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP RLAB_ERROR_ARG_2);
+    goto _exit;
+  }
 
   if (nargs >= 1)
   {
@@ -79,14 +82,17 @@ Ent * ent_glpk_read_file (int nargs, Datum args[])
     // does the file exist?
     fptr = fopen (s1, "r");
     if (!fptr)
-      rerror (THIS_SOLVER ": Input file '%s' does not exist. Cannot continue!");
-    fclose (fptr);
+    {
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_FILE_NO, s1);
+      goto _exit;
+    }
   }
 
   if (nargs == 2)
   {
     // second argument is the type of the file: may be omitted thus NOERROR macro
-    RLABCODE_PROCESS_ARG1_S_NOERRORS(THIS_SOLVER,1,e2,s2,-1);
+    RLABCODE_PROCESS_ARG1_S_NOERRORS(THIS_SOLVER,1,e2,s2,1);
   }
 
   // find last dot in filename to figure out the extension
@@ -106,8 +112,11 @@ Ent * ent_glpk_read_file (int nargs, Datum args[])
   {
     if (glp_read_mps (lpx_lp,GLP_MPS_DECK,NULL,s1))
       if (glp_read_mps (lpx_lp,GLP_MPS_FILE,NULL,s1))
-        rerror(THIS_SOLVER ": File not in MPS format !");
-
+      {
+        rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+          RLAB_ERROR_GLPK_FILE_NOT_MPS, s1);
+        goto _exit;
+      }
   }
   else if (!strcmp (s2, "lpt") || !strcmp (s2, "LPT"))
   {
@@ -116,7 +125,8 @@ Ent * ent_glpk_read_file (int nargs, Datum args[])
     {
       if (lpx_lp)
         glp_delete_prob (lpx_lp);
-      rerror(THIS_SOLVER ": File not in CPX format !");
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP RLAB_ERROR_GLPK_FILE_NOT_CPX, s1);
+      goto _exit;
     }
   }
   else if (!strcmp (s2, "mod") || !strcmp (s2, "MOD") || !strcmp (s2, "gz") || !strcmp (s2, "GZ"))
@@ -126,27 +136,26 @@ Ent * ent_glpk_read_file (int nargs, Datum args[])
     {
       if (lpx_lp)
         glp_delete_prob (lpx_lp);
-      rerror(THIS_SOLVER ": File not in GLPK format !");
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP RLAB_ERROR_GLPK_FILE_NOT_GLPK, s1);
+      goto _exit;
     }
   }
   else
   {
     if (lpx_lp)
       glp_delete_prob (lpx_lp);
-    rerror(THIS_SOLVER ": Unsupported file format");
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP RLAB_ERROR_GLPK_FILE_UNSUPP, s1);
+    goto _exit;
   }
 
   // enable printouts
-  glp_term_out(GLP_OFF);
+  glp_term_out(GLP_ON);
 
   if (!lpx_lp)
-    rerror(THIS_SOLVER ": Unsuccesful read from file");
-
-  // clean
-  ent_Clean (e1);
-  ent_Clean (e2);
-
-  bw = btree_Create ();
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP RLAB_ERROR_GLPK_FILE_FAIL, s1);
+    goto _exit;
+  }
 
   //
   // return a list with the relevant variables from the file
@@ -258,9 +267,13 @@ Ent * ent_glpk_read_file (int nargs, Datum args[])
     install  (bw, RLAB_NAME_GLPK_STRUCT_COLS_BIN, ent_Assign_Rlab_MDR(x5));
   }
 
-  //
+_exit:
+
+  // clean
+  ent_Clean (e1);
+  ent_Clean (e2);
+
   // clean lp from the memory
-  //
   if (lpx_lp)
     glp_delete_prob (lpx_lp);
 
@@ -274,57 +287,78 @@ Ent * ent_glpk_read_file (int nargs, Datum args[])
 #define THIS_SOLVER RLAB_NAME_EMBED_GLPK ".write"
 Ent * ent_glpk_write_file (int nargs, Datum args[])
 {
-  Ent *e1=0, *e2=0, *e3=0;
-  int nc=0, nr=0;
-  int i, j, k, istatus=0;
-  char res[16] = { '\0' }, *s1=0, *s2=0;
-  MDR *x1=0, *x2=0, *x3=0, *x4=0, *x5=0, *x6=0;
-  MSR *x2s=0;
+  Ent *e1=NULL, *e2=NULL, *e3=NULL;
+  int nc=-1, nr=-1;
+  int i=0, j=0, k=0, istatus=0;
+  char res[16] = { '\0' }, *s1=NULL, *s2=NULL;
+  MDR *x1=NULL, *x2=NULL, *x3=NULL, *x4=NULL, *x5=NULL, *x6=NULL;
+  MSR *x2s=NULL;
 
-  FILE *fptr = NULL;
+  FILE *fptr=NULL;
+  int    *ilpx_bound=NULL;
+  double *left_bound=NULL, *right_bound=NULL, c0=0;
 
-  int    * ilpx_bound=0;
-  double * left_bound=0, * right_bound=0, c0=0;
+  int lpx_class_mip=0, lpx_opt_dir=0;
 
-  int    lpx_class_mip=0, lpx_opt_dir=0;
+  ListNode *node=NULL;
 
-  ListNode * node;
-
-  glp_prob *lpx_lp = 0;
+  glp_prob *lpx_lp=NULL;
 
   if (nargs <= 1 || nargs > 3)
     rerror (THIS_SOLVER ": requires two or three arguments");
 
-  //
-  // e1: list contining all the entries
-  //
+  // GLPK problem
   e1 = bltin_get_ent (args[0]);
   if (ent_type (e1) != BTREE)
-    rerror (THIS_SOLVER ": First argument 'lp' must be list !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_LIST );
+    goto _exit;
+  }
+
+  // file name
+  RLABCODE_PROCESS_ARG1_S_NOERRORS(THIS_SOLVER,1,e2,s1,1);
+  if (!s1)
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP RLAB_ERROR_ARG2_MDS_SCALAR);
+    goto _exit;
+  }
+  // user can specify file format additionally
+  if (nargs == 3)
+  {
+    RLABCODE_PROCESS_ARG1_S_NOERRORS(THIS_SOLVER,2,e3,s2,1);
+  }
+
+  // find last dot in filename to figure out the extension
+  if (!s2)
+  {
+    s2 = strrchr(s1, '.');
+    s2++;
+  }
+
+  if ( strcmp (s2, "mps") && strcmp (s2, "MPS")
+    && strcmp (s2, "lpt") && strcmp (s2, "LPT") )
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_STRVAL_UNSUPP, s2);
+    goto _exit;
+  }
 
   //
   // objective
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_OBJECTIVE);
-  if (!node)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OBJECTIVE "' real vector !");
-  x1 = class_matrix_real (var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_MDR_MINSIZE(e1, RLAB_NAME_GLPK_STRUCT_OBJECTIVE, x1, 1);
   if (!x1)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OBJECTIVE "' real vector !");
-  nc = MNC (x1) * MNR (x1);
-  if (!nc)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OBJECTIVE "' real vector !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_VEC, RLAB_NAME_GLPK_STRUCT_OBJECTIVE);
+  }
+  nc = SIZE(x1);
 
   //
   // objective - constant term
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_C0);
-  if (node)
-    if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      c0 = class_double(var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_DOUBLE_NONODE(e1, RLAB_NAME_GLPK_STRUCT_C0, c0, 0);
 
   //
   // constraint
@@ -372,130 +406,108 @@ Ent * ent_glpk_write_file (int nargs, Datum args[])
   //
   // bounds_aux
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX);
-  if (!node)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX "' real 2-column matrix !");
-  if (ent_type(var_ent (node)) != MATRIX_DENSE_REAL)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX "' real 2-column matrix !");
-  x3 = class_matrix_real (var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_MDR_MINSIZE(e1, RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX, x3, 2);
   if (!x3)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX "' real 2-column matrix !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT_2COL, RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX);
+    goto _exit;
+  }
   if (nr != MNR (x3))
-    rerror (THIS_SOLVER ": First argument 'lp' : '"
-        RLAB_NAME_GLPK_STRUCT_CONSTRAINT"' and '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX"' dimension mismatch !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_DIM_MISS,
+      RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX, RLAB_NAME_GLPK_STRUCT_CONSTRAINT);
+    goto _exit;
+  }
 
   //
   // bounds_struct
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_BOUNDS_STR);
-  if (!node)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_STR "' real 2-column matrix !");
-  if (ent_type(var_ent (node)) != MATRIX_DENSE_REAL)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_STR "' real 2-column matrix !");
-  x4 = class_matrix_real (var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_MDR_MINSIZE(e1, RLAB_NAME_GLPK_STRUCT_BOUNDS_STR, x4, 2);
+  if (!x4)
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT_2COL, RLAB_NAME_GLPK_STRUCT_BOUNDS_STR);
+    goto _exit;
+  }
   if (nc != MNR (x4))
-    rerror (THIS_SOLVER ": First argument 'lp' : '"
-        RLAB_NAME_GLPK_STRUCT_CONSTRAINT"' and '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_STR"' dimension mismatch !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_DIM_MISS,
+      RLAB_NAME_GLPK_STRUCT_BOUNDS_STR, RLAB_NAME_GLPK_STRUCT_CONSTRAINT);
+    goto _exit;
+  }
 
   //
   // problem
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_CLASS);
-  if (!node)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CLASS "' string scalar !");
-  if (ent_type(var_ent (node)) != MATRIX_DENSE_STRING)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_STR "' string scalar !");
-  s1 = class_char_pointer (var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e1, RLAB_NAME_GLPK_STRUCT_CLASS, s1, 1, NULL);
   if (!s1)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CLASS "' string scalar !");
-  if (!strlen(s1))
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CLASS "' string scalar !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_STR, RLAB_NAME_GLPK_STRUCT_CLASS);
+    goto _exit;
+  }
   if (!strcmp (s1, "lp") || !strcmp (s1, "LP"))
     lpx_class_mip = 0;
   else if (!strcmp (s1, "mip") || !strcmp (s1, "MIP"))
     lpx_class_mip = 1;
   else
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CLASS "' string scalar !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_STR RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_STRVAL_UNSUPP,
+      RLAB_NAME_GLPK_STRUCT_CLASS, s1);
+    goto _exit;
+  }
 
   //
   // opt_direction
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_OPTDIR);
-  if (ent_type(var_ent (node)) != MATRIX_DENSE_STRING)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OPTDIR "' string scalar !");
-  s1 = class_char_pointer (var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e1, RLAB_NAME_GLPK_STRUCT_OPTDIR, s1, 1, NULL);
   if (!s1)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OPTDIR "' string scalar !");
-  if (!strlen(s1))
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OPTDIR "' string scalar !");
-
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_STR, RLAB_NAME_GLPK_STRUCT_OPTDIR);
+    goto _exit;
+  }
   if (!strcmp (s1, "min") || !strcmp (s1, "MIN"))
     lpx_opt_dir = GLP_MIN;
   else if (!strcmp (s1, "max") || !strcmp (s1, "MAX"))
     lpx_opt_dir = GLP_MAX;
   else
-    rerror (THIS_SOLVER ": First argument 'lp' : Unknown option for '"
-        RLAB_NAME_GLPK_STRUCT_OPTDIR "' !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_STR RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_STRVAL_UNSUPP,
+      RLAB_NAME_GLPK_STRUCT_OPTDIR, s1);
+    goto _exit;
+  }
 
   //
   // isint
   //
   if (lpx_class_mip)
   {
-    node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_COLS_INT);
-    if (node)
-      x5 = class_matrix_real (var_ent (node));
-    node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_COLS_BIN);
-    if (node)
-      x6 = class_matrix_real (var_ent (node));
+    RLABCODE_PROCESS_BTREE_ENTRY_MDR_MINSIZE(e1, RLAB_NAME_GLPK_STRUCT_COLS_INT, x5, nc);
+    RLABCODE_PROCESS_BTREE_ENTRY_MDR_MINSIZE(e1, RLAB_NAME_GLPK_STRUCT_COLS_BIN, x6, nc);
     if (!x5 && !x6)
-      rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-          RLAB_NAME_GLPK_STRUCT_COLS_INT "'  or '"
-          RLAB_NAME_GLPK_STRUCT_COLS_BIN "'  if classified as mixed-integer-problem !");
-    if (MNR(x5)*MNC(x5) != nc || MNR(x6)*MNC(x6) != nc)
-      rerror (THIS_SOLVER ": First argument 'lp': '"
-          RLAB_NAME_GLPK_STRUCT_COLS_INT "'  or '"
-          RLAB_NAME_GLPK_STRUCT_COLS_BIN "'  dimension mismatch !");
-  }
-
-  // file name
-  e2 = bltin_get_ent (args[1]);
-  if (ent_type (e2) != MATRIX_DENSE_STRING)
-    rerror (THIS_SOLVER ": Second argument 'filename' must be string scalar !");
-  s1 = class_char_pointer (e2);
-  if (!s1)
-    rerror (THIS_SOLVER ": Second argument 'filename' must be string scalar !");
-  if (!strlen(s1))
-    rerror (THIS_SOLVER ": Second argument 'filename' must be string scalar !");
-
-  // user can specify class additionally
-  if (nargs == 3)
-  {
-    // type
-    e3 = bltin_get_ent (args[2]);
-    if (ent_type (e3) == MATRIX_DENSE_STRING)
-      s2 = class_char_pointer (e3);
+    {
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_VEC,
+        RLAB_NAME_GLPK_STRUCT_COLS_INT, RLAB_NAME_GLPK_STRUCT_COLS_BIN);
+      goto _exit;
+    }
   }
 
   // get the data
   fptr = fopen (s1, "w");
   if (!fptr)
-    rerror (THIS_SOLVER ": cannot open file for writing!");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP RLAB_ERROR_GLPK_FILE_OUTPUT_NO, s1);
+    goto _exit;
+  }
 
   //
   // prepare bounds for the lp structure
@@ -505,87 +517,89 @@ Ent * ent_glpk_write_file (int nargs, Datum args[])
   right_bound = (double *) GC_MALLOC( (nr + nc + 1) * sizeof(double) );
   for (i = 1; i <= nr; i++)
   {
-    if (Mdr1 (x3, i, 1) == -create_inf () && Mdr1 (x3, i, 2) == create_inf ())
+    if (mdr1 (x3, i, 1) == -create_inf () && mdr1 (x3, i, 2) == create_inf ())
     {
       ilpx_bound[i]  = GLP_FR;
       left_bound[i]  = 0;
       right_bound[i] = 0;
       continue;
     }
-    else if (Mdr1 (x3, i, 1) == -create_inf () && Mdr1 (x3, i, 2) != create_inf ())
+    else if (mdr1 (x3, i, 1) == -create_inf () && mdr1 (x3, i, 2) != create_inf ())
     {
       ilpx_bound[i]  = GLP_UP;
       left_bound[i]  = 0;
-      right_bound[i] = Mdr1 (x3, i, 2);
+      right_bound[i] = mdr1 (x3, i, 2);
     }
-    else if (Mdr1 (x3, i, 1) != -create_inf () && Mdr1 (x3, i, 2) == create_inf ())
+    else if (mdr1 (x3, i, 1) != -create_inf () && mdr1 (x3, i, 2) == create_inf ())
     {
       ilpx_bound[i]  = GLP_LO;
-      left_bound[i]  = Mdr1 (x3, i, 1);
+      left_bound[i]  = mdr1 (x3, i, 1);
       right_bound[i] = 0;
     }
-    else if (Mdr1 (x3, i, 1) < Mdr1 (x3, i, 2))
+    else if (mdr1 (x3, i, 1) < mdr1 (x3, i, 2))
     {
       ilpx_bound[i]  = GLP_DB;
-      left_bound[i]  = Mdr1 (x3, i, 1);
-      right_bound[i] = Mdr1 (x3, i, 2);
+      left_bound[i]  = mdr1 (x3, i, 1);
+      right_bound[i] = mdr1 (x3, i, 2);
     }
-    else if (Mdr1 (x3, i, 1) == Mdr1 (x3, i, 2))
+    else if (mdr1 (x3, i, 1) == mdr1 (x3, i, 2))
     {
       ilpx_bound[i]  = GLP_FX;
-      left_bound[i]  = Mdr1 (x3, i, 1);
-      right_bound[i] = Mdr1 (x3, i, 2);
+      left_bound[i]  = mdr1 (x3, i, 1);
+      right_bound[i] = mdr1 (x3, i, 2);
     }
     else
     {
       GC_FREE(ilpx_bound);
       GC_FREE(left_bound);
       GC_FREE(right_bound);
-      rerror (THIS_SOLVER ": First argument 'lp' : '"
-          RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX "' is improper");
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT, RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX);
+      goto _exit;
     }
     continue;
 
   }
   for (i = 1; i <= nc; i++)
   {
-    if (Mdr1 (x4, i, 1) == -create_inf () && Mdr1 (x4, i, 2) == create_inf ())
+    if (mdr1 (x4, i, 1) == -create_inf () && mdr1 (x4, i, 2) == create_inf ())
     {
       ilpx_bound[i + nr]  = GLP_FR;
       left_bound[i + nr]  = 0;
       right_bound[i + nr] = 0;
     }
-    else if (Mdr1 (x4, i, 1) == -create_inf () && Mdr1 (x4, i, 2) != create_inf ())
+    else if (mdr1 (x4, i, 1) == -create_inf () && mdr1 (x4, i, 2) != create_inf ())
     {
       ilpx_bound[i + nr]  = GLP_UP;
       left_bound[i + nr]  = 0;
-      right_bound[i + nr] = Mdr1 (x4, i, 2);
+      right_bound[i + nr] = mdr1 (x4, i, 2);
     }
-    else if (Mdr1 (x4, i, 1) != -create_inf () && Mdr1 (x4, i, 2) == create_inf ())
+    else if (mdr1 (x4, i, 1) != -create_inf () && mdr1 (x4, i, 2) == create_inf ())
     {
       ilpx_bound[i + nr]  = GLP_LO;
-      left_bound[i + nr]  = Mdr1 (x4, i, 1);
+      left_bound[i + nr]  = mdr1 (x4, i, 1);
       right_bound[i + nr] = 0;
     }
-    else if (Mdr1 (x4, i, 1) < Mdr1 (x4, i, 2))
+    else if (mdr1 (x4, i, 1) < mdr1 (x4, i, 2))
     {
       ilpx_bound[i + nr]  = GLP_DB;
-      left_bound[i + nr]  = Mdr1 (x4, i, 1);
-      right_bound[i + nr] = Mdr1 (x4, i, 2);
+      left_bound[i + nr]  = mdr1 (x4, i, 1);
+      right_bound[i + nr] = mdr1 (x4, i, 2);
     }
-    else if (Mdr1 (x4, i, 1) == Mdr1 (x4, i, 2))
+    else if (mdr1 (x4, i, 1) == mdr1 (x4, i, 2))
     {
       ilpx_bound[i + nr]  = GLP_FX;
-      left_bound[i + nr]  = Mdr1 (x4, i, 1);
-      right_bound[i + nr] = Mdr1 (x4, i, 2);
+      left_bound[i + nr]  = mdr1 (x4, i, 1);
+      right_bound[i + nr] = mdr1 (x4, i, 2);
     }
     else
     {
       GC_FREE(ilpx_bound);
       GC_FREE(left_bound);
       GC_FREE(right_bound);
-      rerror (THIS_SOLVER ": First argument 'lp' : '"
-          RLAB_NAME_GLPK_STRUCT_BOUNDS_STR "' is improper");
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT, RLAB_NAME_GLPK_STRUCT_BOUNDS_STR);
+      goto _exit;
     }
     continue;
   }
@@ -595,7 +609,11 @@ Ent * ent_glpk_write_file (int nargs, Datum args[])
   //
   lpx_lp = glp_create_prob ();
   if (!lpx_lp)
-    rerror (THIS_SOLVER ": Terrible internal error : Cannot assign memory !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      "Terrible internal error : Cannot assign memory : I better leave!");
+    goto _exit;
+  }
 
   glp_set_prob_name (lpx_lp, NULL);         // no name
   glp_set_obj_dir   (lpx_lp, lpx_opt_dir);  // min or max
@@ -694,13 +712,6 @@ Ent * ent_glpk_write_file (int nargs, Datum args[])
         glp_set_col_kind(lpx_lp,j,GLP_BV);
   }
 
-  // find last dot in filename to figure out the extension
-  if (!s2)
-  {
-    s2 = strrchr(s1, '.');
-    s2++;
-  }
-
   // For loading problem we do not need terminal printouts
   glp_term_out(GLP_OFF);
 
@@ -712,8 +723,8 @@ Ent * ent_glpk_write_file (int nargs, Datum args[])
   {
     istatus = glp_write_lp (lpx_lp, NULL, s1);
   }
-  else
-    rerror (THIS_SOLVER  ": unsupported file format");
+
+_exit:
 
   // For loading problem we do not need terminal printouts
   glp_term_out(GLP_ON);
@@ -738,7 +749,7 @@ Ent * ent_glpk_write_file (int nargs, Datum args[])
 static int lpx_terminal_printout(void *info, const char *s)
 {
   FILE *fptr = info;
-  fputs ("RLaB: ", fptr);
+  fputs ("GLPK: ", fptr);
   fputs (s, fptr);
   return 1;
 }
@@ -746,10 +757,9 @@ static int lpx_terminal_printout(void *info, const char *s)
 //
 // lp solve
 //
-#undef THIS_SOLVER
+#undef  THIS_SOLVER
 #define THIS_SOLVER RLAB_NAME_EMBED_GLPK ".solve"
-Ent *
-ent_glpk_solve_lp (int nargs, Datum args[])
+Ent *ent_glpk_solve_lp (int nargs, Datum args[])
 {
   Ent *e1=0, *e2=0;
   int nc=0, nr=0;
@@ -765,7 +775,9 @@ ent_glpk_solve_lp (int nargs, Datum args[])
 
   int    lpx_class_mip=0, lpx_opt_dir=0, idummy;
 
-  ListNode * node;
+  ListNode *node=NULL;
+
+  Btree *bw = btree_Create ();
 
   //
   // rlabplus parameters
@@ -779,7 +791,11 @@ ent_glpk_solve_lp (int nargs, Datum args[])
   glp_iocp  lpx_mi_params; // mixed integer
 
   if (nargs != 2)
-    rerror (THIS_SOLVER ": requires two arguments");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_ARG_2);
+    goto _exit;
+  }
 
   // initialize default settings for all solver parameters
   glp_init_smcp (&lpx_sx_params);
@@ -791,157 +807,174 @@ ent_glpk_solve_lp (int nargs, Datum args[])
   //
   e1 = bltin_get_ent (args[0]);
   if (ent_type (e1) != BTREE)
-    rerror (THIS_SOLVER ": First argument 'lp' must be list !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_LIST);
+    goto _exit;
+  }
 
   //
   // objective
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_OBJECTIVE);
-  if (!node)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OBJECTIVE "' real vector !");
-  x1 = class_matrix_real (var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_MDR_NONODE(e1,RLAB_NAME_GLPK_STRUCT_OBJECTIVE,
+                                          x1,SIZE,1,NULL);
   if (!x1)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OBJECTIVE "' real vector !");
-  nc = MNC (x1) * MNR (x1);
-  if (!nc)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OBJECTIVE "' real vector !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_VEC, RLAB_NAME_GLPK_STRUCT_OBJECTIVE);
+    goto _exit;
+  }
+  nc = SIZE(x1);
 
   //
   // objective - constant term
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_C0);
-  if (node)
-    if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      c0 = class_double(var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_DOUBLE_NONODE(e1,RLAB_NAME_GLPK_STRUCT_C0,c0,0);
 
   //
   // constraint
   //
   node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_CONSTRAINT);
   if (!node)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CONSTRAINT "' real dense or sparse matrix !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT, RLAB_NAME_GLPK_STRUCT_CONSTRAINT);
+    goto _exit;
+  }
   if (    ent_type(var_ent (node)) != MATRIX_DENSE_REAL
       &&  ent_type(var_ent (node)) != MATRIX_SPARSE_REAL    )
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CONSTRAINT "' real dense or sparse matrix !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT, RLAB_NAME_GLPK_STRUCT_CONSTRAINT);
+    goto _exit;
+  }
   // check entry and process accordingly
   if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
   {
     x2 = class_matrix_real (var_ent (node));
-    if (!x2)
-      rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-          RLAB_NAME_GLPK_STRUCT_CONSTRAINT "' real matrix !");
+    if (SIZE(x2) < 1)
+    {
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT, RLAB_NAME_GLPK_STRUCT_CONSTRAINT);
+      goto _exit;
+    }
     nr = MNR (x2);
-    if (!nr)
-      rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-          RLAB_NAME_GLPK_STRUCT_CONSTRAINT "' real matrix !");
     if (nc != MNC (x2))
-      rerror (THIS_SOLVER ": First argument 'lp' : '"
-          RLAB_NAME_GLPK_STRUCT_CONSTRAINT"' and '"
-          RLAB_NAME_GLPK_STRUCT_OBJECTIVE"' dimension mismatch !");
+    {
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        "First argument 'lp' : '" RLAB_NAME_GLPK_STRUCT_CONSTRAINT
+        "' and '" RLAB_NAME_GLPK_STRUCT_OBJECTIVE"' dimension mismatch !");
+      goto _exit;
+    }
   }
   else
   {
     x2s = ent_data (var_ent (node));
-    if (!x2s)
-      rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-          RLAB_NAME_GLPK_STRUCT_CONSTRAINT "' real matrix !");
+    if (SIZE(x2s)<1)
+    {
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT, RLAB_NAME_GLPK_STRUCT_CONSTRAINT);
+      goto _exit;
+    }
     nr = MNR (x2s);
-    if (!nr)
-      rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-          RLAB_NAME_GLPK_STRUCT_CONSTRAINT "' real matrix !");
     if (nc != MNC (x2s))
-      rerror (THIS_SOLVER ": First argument 'lp' : '"
-          RLAB_NAME_GLPK_STRUCT_CONSTRAINT"' and '"
-          RLAB_NAME_GLPK_STRUCT_OBJECTIVE"' dimension mismatch !");
+    {
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_DIM_MISS,
+        RLAB_NAME_GLPK_STRUCT_CONSTRAINT, RLAB_NAME_GLPK_STRUCT_OBJECTIVE);
+      goto _exit;
+    }
   }
 
   //
   // bounds_aux
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX);
-  if (!node)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX "' real 2-column matrix !");
-  if (ent_type(var_ent (node)) != MATRIX_DENSE_REAL)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX "' real 2-column matrix !");
-  x3 = class_matrix_real (var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_MDR_NONODE(e1,RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX,
+                                          x3,SIZE,1,NULL);
   if (!x3)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX "' real 2-column matrix !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT_2COL, RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX);
+    goto _exit;
+  }
   if (nr != MNR (x3))
-    rerror (THIS_SOLVER ": First argument 'lp' : '"
-        RLAB_NAME_GLPK_STRUCT_CONSTRAINT"' and '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX"' dimension mismatch !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_DIM_MISS,
+      RLAB_NAME_GLPK_STRUCT_CONSTRAINT, RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX);
+    goto _exit;
+  }
 
   //
   // bounds_struct
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_BOUNDS_STR);
-  if (!node)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_STR "' real 2-column matrix !");
-  if (ent_type(var_ent (node)) != MATRIX_DENSE_REAL)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_STR "' real 2-column matrix !");
-  x4 = class_matrix_real (var_ent (node));
+  RLABCODE_PROCESS_BTREE_ENTRY_MDR_NONODE(e1,RLAB_NAME_GLPK_STRUCT_BOUNDS_STR,
+                                          x4,SIZE,1,NULL);
+  if (!x4)
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT_2COL, RLAB_NAME_GLPK_STRUCT_BOUNDS_STR);
+    goto _exit;
+  }
   if (nc != MNR (x4))
-    rerror (THIS_SOLVER ": First argument 'lp' : '"
-        RLAB_NAME_GLPK_STRUCT_CONSTRAINT"' and '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_STR"' dimension mismatch !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_DIM_MISS,
+      RLAB_NAME_GLPK_STRUCT_CONSTRAINT, RLAB_NAME_GLPK_STRUCT_BOUNDS_STR);
+    goto _exit;
+  }
 
   //
   // problem
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_CLASS);
-  if (!node)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CLASS "' string scalar !");
-  if (ent_type(var_ent (node)) != MATRIX_DENSE_STRING)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_BOUNDS_STR "' string scalar !");
-  s1 = class_char_pointer (var_ent (node));
-  if (!s1)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CLASS "' string scalar !");
-  if (!strlen(s1))
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CLASS "' string scalar !");
+  RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e1,RLAB_NAME_GLPK_STRUCT_CLASS, s1, 1, NULL);
+  if (isvalidstring(s1) < 1)
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_STR, RLAB_NAME_GLPK_STRUCT_CLASS);
+    goto _exit;
+  }
   if (!strcmp (s1, "lp") || !strcmp (s1, "LP"))
+  {
     lpx_class_mip = 0;
+  }
   else if (!strcmp (s1, "mip") || !strcmp (s1, "MIP"))
+  {
     lpx_class_mip = 1;
+  }
   else
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_CLASS "' string scalar !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_STR RLAB_ERROR_GLPK_UNK_VALUE_STR,
+      RLAB_NAME_GLPK_STRUCT_CLASS, s1);
+    goto _exit;
+  }
 
   //
   // opt_direction
   //
-  node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_OPTDIR);
-  if (ent_type(var_ent (node)) != MATRIX_DENSE_STRING)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OPTDIR "' string scalar !");
-  s1 = class_char_pointer (var_ent (node));
-  if (!s1)
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OPTDIR "' string scalar !");
-  if (!strlen(s1))
-    rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-        RLAB_NAME_GLPK_STRUCT_OPTDIR "' string scalar !");
-
+  RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e1,RLAB_NAME_GLPK_STRUCT_OPTDIR, s1, 1, NULL);
+  if (isvalidstring(s1) < 1)
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_STR, RLAB_NAME_GLPK_STRUCT_OPTDIR);
+    goto _exit;
+  }
   if (!strcmp (s1, "min") || !strcmp (s1, "MIN"))
+  {
     lpx_opt_dir = GLP_MIN;
+  }
   else if (!strcmp (s1, "max") || !strcmp (s1, "MAX"))
+  {
     lpx_opt_dir = GLP_MAX;
+  }
   else
-    rerror (THIS_SOLVER ": First argument 'lp' : Unknown option for '"
-        RLAB_NAME_GLPK_STRUCT_OPTDIR "' !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      RLAB_ERROR_GLPK_ARG1_LP_ENTRY_STR RLAB_ERROR_GLPK_UNK_VALUE_STR,
+      RLAB_NAME_GLPK_STRUCT_OPTDIR, s1);
+    goto _exit;
+  }
 
   //
   // isint
@@ -954,14 +987,20 @@ ent_glpk_solve_lp (int nargs, Datum args[])
     node = btree_FindNode (ent_data (e1), RLAB_NAME_GLPK_STRUCT_COLS_BIN);
     if (node)
       x6 = class_matrix_real (var_ent (node));
-    if (!x5 && !x6)
-      rerror (THIS_SOLVER ": First argument 'lp' must have entry '"
-          RLAB_NAME_GLPK_STRUCT_COLS_INT "'  or '"
-          RLAB_NAME_GLPK_STRUCT_COLS_BIN "'  if classified as mixed-integer-problem !");
-    if (MNR(x5)*MNC(x5) != nc || MNR(x6)*MNC(x6) != nc)
-      rerror (THIS_SOLVER ": First argument 'lp': '"
-          RLAB_NAME_GLPK_STRUCT_COLS_INT "'  or '"
-          RLAB_NAME_GLPK_STRUCT_COLS_BIN "'  dimension mismatch !");
+    if ( (SIZE(x5) < 1) && (SIZE(x6) < 1) )
+    {
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_VEC,
+        RLAB_NAME_GLPK_STRUCT_COLS_INT, RLAB_NAME_GLPK_STRUCT_COLS_BIN);
+      goto _exit;
+    }
+    if ( (SIZE(x5) != nc) || (SIZE(x6) != nc) )
+    {
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRIES_DIM_MISS,
+        RLAB_NAME_GLPK_STRUCT_COLS_INT, RLAB_NAME_GLPK_STRUCT_COLS_BIN);
+      goto _exit;
+    }
   }
 
   //
@@ -969,75 +1008,56 @@ ent_glpk_solve_lp (int nargs, Datum args[])
   //
   e2 = bltin_get_ent (args[1]);
   if (ent_type (e2) != BTREE)
-    rerror (THIS_SOLVER ": Second argument 'options' must be list !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP RLAB_ERROR_GLPK_ARG2_LP_LIST);
+    goto _exit;
+  }
+
+  // print solution to file?
+  RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e2, RLAB_NAME_GLPK_PRINT_SOL, print_sol, 1, NULL);
+
+  // stdout
+  RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e2, RLAB_NAME_GLPK_STDOUT, outs, 1, NULL);
 
   if (!lpx_class_mip)
   {
-    // print solution to file?
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_PRINT_SOL);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_STRING)
-      {
-        print_sol = class_char_pointer (var_ent (node));
-      }
-    }
-
     //
     // SIMPLEX OR INTERIOR POINT PROBLEM
     //
     // method: 0 - simplex or 1 - interior
     lpx_r_imethod = 0;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_METHOD);
-    if (node)
+    RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e2, RLAB_NAME_GLPK_METHOD, c, 1, NULL);
+    if (c)
     {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_STRING)
+      if (!strcmp ("dual", c))
       {
-        c = class_char_pointer (var_ent (node));
-        if (c)
-          if (strlen(c))
-          {
-            if (!strcmp ("dual", c))
-            {
-              lpx_sx_params.meth = GLP_DUAL;
-            }
-            else if (!strcmp ("dualp", c))
-            {
-              lpx_sx_params.meth = GLP_DUALP;
-            }
-            else if (!strcmp ("primal", c))
-            {
-              // initialize parameter structure for the solver
-              lpx_sx_params.meth = GLP_PRIMAL;
-            }
-            else if (!strcmp ("interior", c))
-            {
-              lpx_r_imethod = 1;
-            }
-          }
+        lpx_sx_params.meth = GLP_DUAL;
+        lpx_sx_params.msg_lev = GLP_MSG_OFF;
+      }
+      else if (!strcmp ("dualp", c))
+      {
+        lpx_sx_params.meth = GLP_DUALP;
+        lpx_sx_params.msg_lev = GLP_MSG_OFF;
+      }
+      else if (!strcmp ("primal", c))
+      {
+        // initialize parameter structure for the solver
+        lpx_sx_params.meth = GLP_PRIMAL;
+        lpx_sx_params.msg_lev = GLP_MSG_OFF;
+      }
+      else if (!strcmp ("interior", c))
+      {
+        lpx_r_imethod = 1;
+        lpx_ip_params.msg_lev = GLP_MSG_OFF;
       }
     }
 
-    // stdout
-    if (lpx_r_imethod)
-      lpx_ip_params.msg_lev = GLP_MSG_OFF;
-    else
-      lpx_sx_params.msg_lev = GLP_MSG_OFF;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_STDOUT);
-    if (node)
+    if (outs)
     {
-      if (ent_type(var_ent (node))== MATRIX_DENSE_STRING)
-      {
-        outs = class_char_pointer (var_ent (node));
-        if (outs)
-          if (strlen(outs))
-          {
-            if (lpx_r_imethod)
-              lpx_ip_params.msg_lev = GLP_MSG_ALL;
-            else
-              lpx_sx_params.msg_lev = GLP_MSG_ALL;
-          }
-      }
+      if (lpx_r_imethod)
+        lpx_ip_params.msg_lev = GLP_MSG_ALL;
+      else
+        lpx_sx_params.msg_lev = GLP_MSG_ALL;
     }
 
     if (lpx_r_imethod == 0)
@@ -1047,114 +1067,47 @@ ent_glpk_solve_lp (int nargs, Datum args[])
       //
       // pricing
       lpx_sx_params.pricing = GLP_PT_STD;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_PRICE);
-      if (node)
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_STRING)
-        {
-          c = class_char_pointer (var_ent (node));
-          if (c)
-            if (strlen(c))
-            {
-              if (!strcmp ("pse", c))
-                lpx_sx_params.pricing = GLP_PT_PSE;
-            }
-        }
+      RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e2, RLAB_NAME_GLPK_PRICE, c, 1, NULL);
+      if (c)
+      {
+        if (!strcmp ("pse", c))
+          lpx_sx_params.pricing = GLP_PT_PSE;
+      }
       // ratio test
       lpx_sx_params.pricing = GLP_RT_STD;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_RATIO);
-      if (node)
+      RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e2, RLAB_NAME_GLPK_RATIO, c, 1, NULL);
+      if (c)
       {
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_STRING)
-        {
-          c = class_char_pointer (var_ent (node));
-          if (c)
-            if (strlen(c))
-            {
-              if (!strcmp ("harris", c))
-                lpx_sx_params.pricing = GLP_RT_HAR;
-            }
-        }
+        if (!strcmp ("harris", c))
+          lpx_sx_params.pricing = GLP_RT_HAR;
       }
       // tolbnd
       lpx_sx_params.tol_bnd = 1e-7;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_TOLBND);
-      if (node)
-      {
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-        {
-          ddummy = class_double ( var_ent (node) );
-          if (ddummy > 0.0 && ddummy < 1)
-            lpx_sx_params.tol_bnd = ddummy;
-        }
-      }
+      RLABCODE_PROCESS_BTREE_ENTRY_D_INRANGE_NONODE(e2,RLAB_NAME_GLPK_TOLBND,lpx_sx_params.tol_bnd,
+                                                    class_double,0.0,1.0);
       // toldj
       lpx_sx_params.tol_dj = 1e-7;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_TOLDJ);
-      if (node)
-      {
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-        {
-          ddummy = class_double ( var_ent (node) );
-          if (ddummy > 0.0 && ddummy < 1)
-            lpx_sx_params.tol_dj = ddummy;
-        }
-      }
+      RLABCODE_PROCESS_BTREE_ENTRY_D_INRANGE_NONODE(e2,RLAB_NAME_GLPK_TOLDJ,lpx_sx_params.tol_dj,
+                                                    class_double,0.0,1.0);
       // tolpiv
       lpx_sx_params.tol_piv = 1e-10;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_TOLPIV);
-      if (node)
-      {
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-        {
-          ddummy = class_double ( var_ent (node) );
-          if (ddummy > 0.0 && ddummy < 1)
-            lpx_sx_params.tol_piv = ddummy;
-        }
-      }
+      RLABCODE_PROCESS_BTREE_ENTRY_D_INRANGE_NONODE(e2,RLAB_NAME_GLPK_TOLPIV,lpx_sx_params.tol_dj,
+                                                    class_double,0.0,1.0);
       // objll
-      lpx_sx_params.obj_ll = -DBL_MAX;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_OBJMIN);
-      if (node)
-      {
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-        {
-          lpx_sx_params.obj_ll = class_double ( var_ent (node) );
-        }
-      }
+      RLABCODE_PROCESS_BTREE_ENTRY_DOUBLE_NONODE(e2, RLAB_NAME_GLPK_OBJMIN,
+                                                 lpx_sx_params.obj_ll, -DBL_MAX);
       // objul
-      lpx_sx_params.obj_ul = DBL_MAX;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_OBJMAX);
-      if (node)
-      {
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-        {
-          lpx_sx_params.obj_ul = class_double ( var_ent (node) );
-        }
-      }
+      RLABCODE_PROCESS_BTREE_ENTRY_DOUBLE_NONODE(e2, RLAB_NAME_GLPK_OBJMAX,
+                                                 lpx_sx_params.obj_ul, DBL_MAX);
       // iterations
-      lpx_sx_params.it_lim = INT_MAX;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MAXI);
-      if (node)
-      {
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-        {
-          idummy = (int) class_double (var_ent (node));
-          if (idummy >= -1)
-            lpx_sx_params.it_lim = idummy;
-        }
-      }
+      RLABCODE_PROCESS_BTREE_ENTRY_DOUBLE_MINVAL_NONODE(e2,RLAB_NAME_GLPK_MAXI,
+                                                        lpx_sx_params.it_lim, INT_MAX, -1);
       // presol
       lpx_sx_params.presolve = GLP_ON;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_SMPRE);
-      if (node)
-      {
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-        {
-          idummy = (int) class_double (var_ent (node));
-          if (!idummy)
-            lpx_sx_params.presolve = GLP_OFF;
-        }
-      }
+      RLABCODE_PROCESS_BTREE_ENTRY_INT_NONODE(e2, RLAB_NAME_GLPK_SMPRE,
+                                              idummy, 1);
+      if (idummy == 0)
+        lpx_sx_params.presolve = GLP_OFF;
     }
     else if (lpx_r_imethod == 1)
     {
@@ -1163,23 +1116,15 @@ ent_glpk_solve_lp (int nargs, Datum args[])
       //
       // ordering algorithm
       lpx_ip_params.ord_alg = GLP_ORD_NONE;
-      node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_ORDER);
-      if (node)
+      RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e2, RLAB_NAME_GLPK_ORDER, c, 1, NULL);
+      if (c)
       {
-        if (ent_type(var_ent (node)) == MATRIX_DENSE_STRING)
-        {
-          c = class_char_pointer (var_ent (node));
-          if (c)
-            if (strlen(c))
-            {
-              if (!strcmp ("qmd", c))
-                lpx_ip_params.ord_alg = GLP_ORD_QMD;
-              else if (!strcmp ("amd", c))
-                lpx_ip_params.ord_alg = GLP_ORD_AMD;
-              else if (!strcmp ("symamd", c))
-                lpx_ip_params.ord_alg = GLP_ORD_SYMAMD;
-            }
-        }
+        if (!strcmp ("qmd", c))
+          lpx_ip_params.ord_alg = GLP_ORD_QMD;
+        else if (!strcmp ("amd", c))
+          lpx_ip_params.ord_alg = GLP_ORD_AMD;
+        else if (!strcmp ("symamd", c))
+          lpx_ip_params.ord_alg = GLP_ORD_SYMAMD;
       }
     }
 
@@ -1191,231 +1136,111 @@ ent_glpk_solve_lp (int nargs, Datum args[])
     //
     // stdout
     lpx_mi_params.msg_lev = GLP_MSG_OFF;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_STDOUT);
-    if (node)
-    {
-      if (ent_type(var_ent (node))== MATRIX_DENSE_STRING)
-      {
-        outs = class_char_pointer (var_ent (node));
-        if (outs)
-          if (strlen(outs))
-            lpx_mi_params.msg_lev = GLP_MSG_ALL;
-      }
-    }
+    if (outs)
+      lpx_mi_params.msg_lev = GLP_MSG_ALL;
 
     // tolint
     lpx_mi_params.tol_int = 1e-5;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_TOLINT);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        ddummy = class_double (var_ent (node));
-        if (ddummy > 0.0 && ddummy < 1)
-          lpx_mi_params.tol_int = ddummy;
-      }
-    }
+    RLABCODE_PROCESS_BTREE_ENTRY_D_INRANGE_NONODE(e2,RLAB_NAME_GLPK_MIP_TOLINT,
+                                                  lpx_mi_params.tol_int,
+                                                  class_double,0.0,1.0);
     // branch
     lpx_mi_params.br_tech = GLP_BR_DTH;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_BRA);
-    if (node)
+    RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e2, RLAB_NAME_GLPK_MIP_BRA, c, 1, NULL);
+    if (c)
     {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_STRING)
-      {
-        c = class_char_pointer (var_ent (node));
-        if (c)
-          if (strlen(c))
-          {
-            if (!strcmp ("ffv", c))
-              lpx_mi_params.br_tech = GLP_BR_FFV;
-            else if (!strcmp ("lfv", c))
-              lpx_mi_params.br_tech = GLP_BR_LFV;
-            else if (!strcmp ("mfv", c))
-              lpx_mi_params.br_tech = GLP_BR_MFV;
-            else if (!strcmp ("pch", c))
-              lpx_mi_params.br_tech = GLP_BR_PCH;
-          }
-      }
+      if (!strcmp ("ffv", c))
+        lpx_mi_params.br_tech = GLP_BR_FFV;
+      else if (!strcmp ("lfv", c))
+        lpx_mi_params.br_tech = GLP_BR_LFV;
+      else if (!strcmp ("mfv", c))
+        lpx_mi_params.br_tech = GLP_BR_MFV;
+      else if (!strcmp ("pch", c))
+        lpx_mi_params.br_tech = GLP_BR_PCH;
     }
     // backtrack
     lpx_mi_params.bt_tech = GLP_BT_BLB;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_BTR);
-    if (node)
+    RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e2, RLAB_NAME_GLPK_MIP_BTR, c, 1, NULL);
+    if (c)
     {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_STRING)
-      {
-        c = class_char_pointer (var_ent (node));
-        if (c)
-          if (strlen(c))
-          {
-            if (!strcmp ("dfs", c))
-              lpx_mi_params.bt_tech = GLP_BT_DFS;
-            else if (!strcmp ("bfs", c))
-              lpx_mi_params.bt_tech = GLP_BT_BFS;
-            else if (!strcmp ("bph", c))
-              lpx_mi_params.bt_tech = GLP_BT_BPH;
-          }
-      }
+      if (!strcmp ("dfs", c))
+        lpx_mi_params.bt_tech = GLP_BT_DFS;
+      else if (!strcmp ("bfs", c))
+        lpx_mi_params.bt_tech = GLP_BT_BFS;
+      else if (!strcmp ("bph", c))
+        lpx_mi_params.bt_tech = GLP_BT_BPH;
     }
     // preprocess
     lpx_mi_params.pp_tech = GLP_PP_ALL;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_PP);
-    if (node)
+    RLABCODE_PROCESS_BTREE_ENTRY_S_NONODE(e2, RLAB_NAME_GLPK_MIP_PP, c, 1, NULL);
+    if (c)
     {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_STRING)
-      {
-        c = class_char_pointer (var_ent (node));
-        if (c)
-          if (strlen(c))
-          {
-            if (!strcmp ("none", c))
-              lpx_mi_params.pp_tech = GLP_PP_NONE;
-            else if (!strcmp ("root", c))
-              lpx_mi_params.pp_tech = GLP_PP_ROOT;
-          }
-      }
+      if (!strcmp ("none", c))
+        lpx_mi_params.pp_tech = GLP_PP_NONE;
+      else if (!strcmp ("root", c))
+        lpx_mi_params.pp_tech = GLP_PP_ROOT;
     }
     // feasibility pump
     lpx_mi_params.fp_heur = GLP_OFF;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_FP);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        idummy = (int) class_double (var_ent (node));
-        if (idummy)
-          lpx_mi_params.fp_heur = GLP_ON;
-      }
-    }
+    RLABCODE_PROCESS_BTREE_ENTRY_INT_NONODE(e2, RLAB_NAME_GLPK_MIP_FP, idummy, GLP_OFF);
+    if (idummy)
+      lpx_mi_params.fp_heur = GLP_ON;
 #if (GLP_MAJOR_VERSION > 4) || ((GLP_MAJOR_VERSION==4) && (GLP_MINOR_VERSION > 51))
     // proximity search
     lpx_mi_params.ps_heur   = GLP_OFF;
     lpx_mi_params.ps_tm_lim = 0;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_PS);
-    if (node)
+    RLABCODE_PROCESS_BTREE_ENTRY_INT_NONODE(e2, RLAB_NAME_GLPK_MIP_PS, idummy, GLP_OFF);
+    if (idummy > 0)
     {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        idummy = (int) class_double (var_ent (node));
-        if (idummy)
-        {
-          lpx_mi_params.ps_heur = GLP_ON;
-          lpx_mi_params.ps_tm_lim = idummy;
-        }
-      }
+      lpx_mi_params.ps_heur = GLP_ON;
+      lpx_mi_params.ps_tm_lim = idummy;
     }
 #endif
     // gomory cuts
     lpx_mi_params.gmi_cuts = GLP_OFF;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_GMI);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        idummy = (int) class_double (var_ent (node));
-        if (idummy)
-          lpx_mi_params.gmi_cuts = GLP_ON;
-      }
-    }
+    RLABCODE_PROCESS_BTREE_ENTRY_INT_NONODE(e2, RLAB_NAME_GLPK_MIP_GMI, idummy, GLP_OFF);
+    if (idummy > 0)
+      lpx_mi_params.gmi_cuts = GLP_ON;
     // mixed integer cuts
     lpx_mi_params.mir_cuts = GLP_OFF;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_MIR);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        idummy = (int) class_double (var_ent (node));
-        if (idummy)
-          lpx_mi_params.mir_cuts = GLP_ON;
-      }
-    }
+    RLABCODE_PROCESS_BTREE_ENTRY_INT_NONODE(e2, RLAB_NAME_GLPK_MIP_MIR, idummy, GLP_OFF);
+    if (idummy > 0)
+      lpx_mi_params.mir_cuts = GLP_ON;
     // mixed cover cuts
     lpx_mi_params.cov_cuts = GLP_OFF;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_COV);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        idummy = (int) class_double (var_ent (node));
-        if (idummy)
-          lpx_mi_params.cov_cuts = GLP_ON;
-      }
-    }
+    RLABCODE_PROCESS_BTREE_ENTRY_INT_NONODE(e2, RLAB_NAME_GLPK_MIP_COV, idummy, GLP_OFF);
+    if (idummy > 0)
+      lpx_mi_params.cov_cuts = GLP_ON;
     // clique cuts
     lpx_mi_params.clq_cuts = GLP_OFF;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_CLQ);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        idummy = (int) class_double (var_ent (node));
-        if (idummy)
-          lpx_mi_params.clq_cuts = GLP_ON;
-      }
-    }
+    RLABCODE_PROCESS_BTREE_ENTRY_INT_NONODE(e2, RLAB_NAME_GLPK_MIP_CLQ, idummy, GLP_OFF);
+    if (idummy > 0)
+      lpx_mi_params.clq_cuts = GLP_ON;
     // tolobj
     lpx_mi_params.tol_obj = 1e-7;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_TOLOBJ);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        ddummy = class_double (var_ent (node));
-        if (ddummy > 0.0 && ddummy < 1)
-          lpx_mi_params.tol_obj = ddummy;
-      }
-    }
+    RLABCODE_PROCESS_BTREE_ENTRY_D_INRANGE_NONODE(e2,RLAB_NAME_GLPK_MIP_TOLOBJ,
+                                                  lpx_mi_params.tol_obj,
+                                                  class_double,0.0,1.0);
     // mip gap
     lpx_mi_params.mip_gap = 0.0;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_MIPGAP);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        ddummy = class_double (var_ent (node));
-        if (ddummy > 0.0 && ddummy < 1)
-          lpx_mi_params.mip_gap = ddummy;
-      }
-    }
+    RLABCODE_PROCESS_BTREE_ENTRY_D_INRANGE_NONODE(e2,RLAB_NAME_GLPK_MIP_MIPGAP,
+                                                  lpx_mi_params.mip_gap,
+                                                  class_double,0.0,1.0);
     // count of extra bytes
     lpx_mi_params.cb_size = 0;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_CB);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        idummy = (int) class_double (var_ent (node));
-        if (idummy>0 && idummy<257)
-        {
-          lpx_mi_params.cb_size = idummy;
-        }
-      }
-    }
-    // presolve
-    lpx_mi_params.presolve = GLP_OFF;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_PRESOLVE);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        idummy = (int) class_double (var_ent (node));
-        if (idummy)
-          lpx_mi_params.presolve = GLP_ON;
-      }
-    }
+    RLABCODE_PROCESS_BTREE_ENTRY_D_INRANGE_NONODE(e2,RLAB_NAME_GLPK_MIP_CB,
+                                                  lpx_mi_params.cb_size,
+                                                  class_double,1,256);
+    // presolve: default is ON
+    lpx_mi_params.presolve = GLP_ON;
+    RLABCODE_PROCESS_BTREE_ENTRY_INT_NONODE(e2, RLAB_NAME_GLPK_MIP_PRESOLVE, idummy, GLP_ON);
+    if (idummy==0)
+      lpx_mi_params.presolve = GLP_OFF;
     // binarize
     lpx_mi_params.binarize = GLP_OFF;
-    node = btree_FindNode (ent_data (e2), RLAB_NAME_GLPK_MIP_BINARIZE);
-    if (node)
-    {
-      if (ent_type(var_ent (node)) == MATRIX_DENSE_REAL)
-      {
-        idummy = (int) class_double (var_ent (node));
-        if (idummy)
-          lpx_mi_params.binarize = GLP_ON;
-      }
-    }
-
+    RLABCODE_PROCESS_BTREE_ENTRY_INT_NONODE(e2, RLAB_NAME_GLPK_MIP_BINARIZE, idummy, GLP_OFF);
+    if (idummy)
+      lpx_mi_params.binarize = GLP_ON;
   }
 
   //
@@ -1426,87 +1251,91 @@ ent_glpk_solve_lp (int nargs, Datum args[])
   right_bound = (double *) GC_MALLOC( (nr + nc + 1) * sizeof(double) );
   for (i = 1; i <= nr; i++)
   {
-    if (Mdr1 (x3, i, 1) == -create_inf () && Mdr1 (x3, i, 2) == create_inf ())
+    if (mdr1 (x3, i, 1) == -create_inf () && mdr1 (x3, i, 2) == create_inf ())
     {
       ilpx_bound[i]  = GLP_FR;
       left_bound[i]  = 0;
       right_bound[i] = 0;
       continue;
     }
-    else if (Mdr1 (x3, i, 1) == -create_inf () && Mdr1 (x3, i, 2) != create_inf ())
+    else if (mdr1 (x3, i, 1) == -create_inf () && mdr1 (x3, i, 2) != create_inf ())
     {
       ilpx_bound[i]  = GLP_UP;
       left_bound[i]  = 0;
-      right_bound[i] = Mdr1 (x3, i, 2);
+      right_bound[i] = mdr1 (x3, i, 2);
     }
-    else if (Mdr1 (x3, i, 1) != -create_inf () && Mdr1 (x3, i, 2) == create_inf ())
+    else if (mdr1 (x3, i, 1) != -create_inf () && mdr1 (x3, i, 2) == create_inf ())
     {
       ilpx_bound[i]  = GLP_LO;
-      left_bound[i]  = Mdr1 (x3, i, 1);
+      left_bound[i]  = mdr1 (x3, i, 1);
       right_bound[i] = 0;
     }
-    else if (Mdr1 (x3, i, 1) < Mdr1 (x3, i, 2))
+    else if (mdr1 (x3, i, 1) < mdr1 (x3, i, 2))
     {
       ilpx_bound[i]  = GLP_DB;
-      left_bound[i]  = Mdr1 (x3, i, 1);
-      right_bound[i] = Mdr1 (x3, i, 2);
+      left_bound[i]  = mdr1 (x3, i, 1);
+      right_bound[i] = mdr1 (x3, i, 2);
     }
-    else if (Mdr1 (x3, i, 1) == Mdr1 (x3, i, 2))
+    else if (mdr1 (x3, i, 1) == mdr1 (x3, i, 2))
     {
       ilpx_bound[i]  = GLP_FX;
-      left_bound[i]  = Mdr1 (x3, i, 1);
-      right_bound[i] = Mdr1 (x3, i, 2);
+      left_bound[i]  = mdr1 (x3, i, 1);
+      right_bound[i] = mdr1 (x3, i, 2);
     }
     else
     {
       GC_FREE(ilpx_bound);
       GC_FREE(left_bound);
       GC_FREE(right_bound);
-      rerror (THIS_SOLVER ": First argument 'lp' : '"
-          RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX "' is improper");
+
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT_2COL, RLAB_NAME_GLPK_STRUCT_BOUNDS_AUX);
+      goto _exit;
     }
     continue;
 
   }
   for (i = 1; i <= nc; i++)
   {
-    if (Mdr1 (x4, i, 1) == -create_inf () && Mdr1 (x4, i, 2) == create_inf ())
+    if (mdr1 (x4, i, 1) == -create_inf () && mdr1 (x4, i, 2) == create_inf ())
     {
       ilpx_bound[i + nr]  = GLP_FR;
       left_bound[i + nr]  = 0;
       right_bound[i + nr] = 0;
     }
-    else if (Mdr1 (x4, i, 1) == -create_inf () && Mdr1 (x4, i, 2) != create_inf ())
+    else if (mdr1 (x4, i, 1) == -create_inf () && mdr1 (x4, i, 2) != create_inf ())
     {
       ilpx_bound[i + nr]  = GLP_UP;
       left_bound[i + nr]  = 0;
-      right_bound[i + nr] = Mdr1 (x4, i, 2);
+      right_bound[i + nr] = mdr1 (x4, i, 2);
     }
-    else if (Mdr1 (x4, i, 1) != -create_inf () && Mdr1 (x4, i, 2) == create_inf ())
+    else if (mdr1 (x4, i, 1) != -create_inf () && mdr1 (x4, i, 2) == create_inf ())
     {
       ilpx_bound[i + nr]  = GLP_LO;
-      left_bound[i + nr]  = Mdr1 (x4, i, 1);
+      left_bound[i + nr]  = mdr1 (x4, i, 1);
       right_bound[i + nr] = 0;
     }
-    else if (Mdr1 (x4, i, 1) < Mdr1 (x4, i, 2))
+    else if (mdr1 (x4, i, 1) < mdr1 (x4, i, 2))
     {
       ilpx_bound[i + nr]  = GLP_DB;
-      left_bound[i + nr]  = Mdr1 (x4, i, 1);
-      right_bound[i + nr] = Mdr1 (x4, i, 2);
+      left_bound[i + nr]  = mdr1 (x4, i, 1);
+      right_bound[i + nr] = mdr1 (x4, i, 2);
     }
-    else if (Mdr1 (x4, i, 1) == Mdr1 (x4, i, 2))
+    else if (mdr1 (x4, i, 1) == mdr1 (x4, i, 2))
     {
       ilpx_bound[i + nr]  = GLP_FX;
-      left_bound[i + nr]  = Mdr1 (x4, i, 1);
-      right_bound[i + nr] = Mdr1 (x4, i, 2);
+      left_bound[i + nr]  = mdr1 (x4, i, 1);
+      right_bound[i + nr] = mdr1 (x4, i, 2);
     }
     else
     {
       GC_FREE(ilpx_bound);
       GC_FREE(left_bound);
       GC_FREE(right_bound);
-      rerror (THIS_SOLVER ": First argument 'lp' : '"
-          RLAB_NAME_GLPK_STRUCT_BOUNDS_STR "' is improper");
+
+      rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+        RLAB_ERROR_GLPK_ARG1_LP_ENTRY_MAT_2COL, RLAB_NAME_GLPK_STRUCT_BOUNDS_STR);
+      goto _exit;
     }
     continue;
   }
@@ -1516,7 +1345,11 @@ ent_glpk_solve_lp (int nargs, Datum args[])
   //
   lpx_lp = glp_create_prob ();
   if (!lpx_lp)
-    rerror (THIS_SOLVER ": Terrible internal error : Cannot assign memory !");
+  {
+    rlab_stderr_printfln(THIS_SOLVER RLAB_MSG_SEP
+      "Terrible internal error : Cannot assign memory : I better leave!");
+    goto _exit;
+  }
 
   glp_set_prob_name (lpx_lp, NULL);         // no name
   glp_set_obj_dir   (lpx_lp, lpx_opt_dir);  // min or max
@@ -1626,7 +1459,6 @@ ent_glpk_solve_lp (int nargs, Datum args[])
   //
   //  S O L V E   L P   P R O B L E M
   //
-  Btree *bw = btree_Create ();
   MDR *r1=0, *r2=0, *r3=0, *r4=0;
 
   if (!lpx_class_mip && !lpx_r_imethod)
@@ -1643,7 +1475,8 @@ ent_glpk_solve_lp (int nargs, Datum args[])
 
     // status
     if (isuccess)
-      goto lpx_get_me_out_of_here;
+      goto _exit;
+
     istatus = glp_get_status(lpx_lp);
     switch (istatus)
     {
@@ -1791,7 +1624,7 @@ ent_glpk_solve_lp (int nargs, Datum args[])
 
     // status
     if (isuccess)
-      goto lpx_get_me_out_of_here;
+      goto _exit;
     istatus = glp_ipt_status(lpx_lp);
     switch (istatus)
     {
@@ -1879,7 +1712,7 @@ ent_glpk_solve_lp (int nargs, Datum args[])
 
     // status
     if (isuccess)
-      goto lpx_get_me_out_of_here;
+      goto _exit;
     istatus = glp_mip_status(lpx_lp);
     switch (istatus)
     {
@@ -1929,7 +1762,7 @@ ent_glpk_solve_lp (int nargs, Datum args[])
         glp_write_mip(lpx_lp, print_sol);
   } // if (lpx_sx_params)
 
-lpx_get_me_out_of_here:
+_exit:
 
   //
   if (fptr)

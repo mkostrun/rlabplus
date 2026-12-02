@@ -2,27 +2,60 @@
 # rmake for rlabplus: glpk
 # (c) Marijan Kostrun, 2014, 2023
 
+#
+# figure out gcc compiler used in local rlab
+#
+gccver=`ls -l /usr/local/lib64/rlab3 | gawk -F "->" '{print $2}'`
+[ -z ${gccver} ]&& exit 1
+gccver=`echo $gccver | gawk -F "-" '{print $3}'`
+[ -z ${gccver} ]&& exit 1
+gccver=`echo $gccver | gawk -F "." '{print $1}'`
+[ -z ${gccver} ]&& exit 1
+gccver="${gccver/gcc/}"
+[ -z ${gccver} ]&& exit 1
+echo "using gcc with which rlab was built on this computer: CC=gcc-${gccver} -std=gnu11"
+export CC="gcc-${gccver} -std=gnu11"
+
 # rlab source location
 RLAB_SDK=/usr/local/include/rlab
 
 # garbage collector include directory. part of the rlab source tree.
 GC_RLAB=$RLAB_SDK/gc
 
-GLPK_SO="-lglpk"
 HOSTTYPE=`uname -i`
 if [ "$HOSTTYPE" = "x86_64" ]; then
-  GLPK_RLAB_SO=rlabplus_lib64glpk.so
+  GLPK_RLAB_SO=rlabplus_lib64glpk-gcc-${gccver}.so
 else
-  GLPK_RLAB_SO=rlabplus_libglpk.so
+  GLPK_RLAB_SO=rlabplus_libglpk-gcc-${gccver}.so
+fi
+
+PROJSRC=glpk
+LIBNAME_A=libglpk-gcc-${gccver}.a
+
+##
+##
+## build libglpk.a
+##
+##
+# rm -rf ${LIBNAME_A}
+if [ ! -f ${LIBNAME_A} ]; then
+  rm -rf ${LIBNAME_A}
+  cd ${PROJSRC}
+  make clean
+  ./myconfigure
+  make -j 12
+  cp src/.libs/libglpk.a ../libglpk-gcc-${gccver}.a
+  cd ..  
 fi
 
 # create so
 # note: CFLAGS have to be the same as those used in building the rlab
 echo -n "Building GLPK bindings for rlabplus"
-rc=`gcc $CFLAGS -fPIC -c r_glpk.c -I$RLAB_SDK -I$GC_RLAB -I./include 2>&1`
+rc=`${CC} $CFLAGS -fPIC -c r_${PROJSRC}.c -I${RLAB_SDK} -I${GC_RLAB}\
+ -I/usr/include -I./${PROJSRC}/src -I./ 2>&1`
 [ -z "$rc" ] || (echo "$rc"; exit)
 if [ -z "$rc" ]; then
-  gcc -Wall -shared -fPIC -o $GLPK_RLAB_SO r_glpk.o $GLPK_SO
-  rm r_glpk.o
+  ${CC} -Wall -shared -fPIC -o $GLPK_RLAB_SO r_${PROJSRC}.o ${LIBNAME_A}
+  rm *.o
   echo " . Done!"
 fi

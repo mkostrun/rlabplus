@@ -12,13 +12,23 @@ if (exist(_LIB_NAME))
 _LIB_NAME = "glpk";
 
 _HOME_ = getenv("HOME");
-if(getenv("CPU") == "i686")
+
+if (finite(gccbuild)>0)
 {
-  _LIBD_ = "/rlab/lib.so/"+_LIB_NAME+"/rlabplus_libglpk.so";
+  GCCVER="-gcc-" + num2str(gccbuild);
 }
 else
 {
-  _LIBD_ = "/rlab/lib.so/"+_LIB_NAME+"/rlabplus_lib64glpk.so";
+  GCCVER = "";
+}
+
+if(getenv("CPU") == "i686")
+{
+  _LIBD_ = "/rlab/lib.so/"+_LIB_NAME+"/rlabplus_libglpk"+GCCVER+".so";
+}
+else
+{
+  _LIBD_ = "/rlab/lib.so/"+_LIB_NAME+"/rlabplus_lib64glpk"+GCCVER+".so";
 }
 
 fileaddr = _HOME_ + _LIBD_ ;
@@ -87,10 +97,10 @@ lp = classdef(arg1,arg2)
     }
   }
 
-  if(!exist(_nrow))
+  if(!exist(_dummy))
   {
-    _nrow = 0;
-    _ncol = 0;
+    _nrow = nan();
+    _ncol = nan();
     _objective = [];
     _offset = 0;
     _direction = "n/a";
@@ -111,7 +121,30 @@ lp = classdef(arg1,arg2)
   // public declaration:
   //    after calling the class constructor these are available as
   //    methods to access and modify class-member static variables
-  public (nrow,ncol,objective,offset,opt_direction,problem,constraints,bounds_row,bounds_col,solve,write);
+  public(nrow,ncol,objective,offset,opt_direction,problem,constraints,...
+    bounds_row,bounds_col,solve,write,col_bin, col_int);
+  col_bin = function(x)
+  {
+    if (exist(x))
+    {
+      if ((x.nc == _ncol) && (x.nr==1))
+      {
+        _col_bin = (x > 1);
+      }
+    }
+    return _col_bin;
+  };
+  col_int = function(x)
+  {
+    if (exist(x))
+    {
+      if ((x.nc == _ncol_) && (x.nr==1))
+      {
+        _col_int = (x > 1);
+      }
+    }
+    return _col_int;
+  };
   nrow = function(x)
   {
     if (exist(x))
@@ -131,8 +164,6 @@ lp = classdef(arg1,arg2)
       _objective = x;
       if (_ncol != length(_objective))
       { _ncol = length(_objective); }
-      if (_ncol != length(_offset))
-      { _offset = zeros(1,length(_objective)); }
       if (_bounds_col.nr != _ncol)
       { _bounds_col = []; }
     }
@@ -142,13 +173,8 @@ lp = classdef(arg1,arg2)
   {
     if (exist(x))
     {
-      _offset = x;
-      if (_ncol != length(_offset))
-      { _ncol = length(_offset); }
-      if (_ncol != length(_offset))
-      { _objective = zeros(1,length(_offset)); }
-      if (_bounds_col.nr != _ncol)
-      { _bounds_col = []; }
+      if (length(_offset)==1)
+      { _offset = x; }
     }
     return _offset;
   };
@@ -214,12 +240,15 @@ lp = classdef(arg1,arg2)
     if (!exist(opts.method))
     { opts.method = "primal"; }
     solution = _glpk_solve(<< ...
-          bounds_col = _bounds_col; ...
-          bounds_row = _bounds_row; ...
-          constraints = _constraints; ...
-          objective  = _objective; ...
-          opt_direction = _opt_direction; ...
-          problem = _problem>>, opts);
+      bounds_col = _bounds_col; ...
+      bounds_row = _bounds_row; ...
+      col_int = _col_int; ...
+      col_bin = _col_bin; ...
+      c0 = _offset; ...
+      constraints = _constraints; ...
+      objective  = _objective; ...
+      opt_direction = _opt_direction; ...
+      problem = _problem>>, opts);
     return solution;
   };
   write = function(arg1,arg2)
