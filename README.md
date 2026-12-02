@@ -4,7 +4,7 @@
 It allows fast prototyping of algorithms and script development. 
 Its syntax is a combination of c (curly brackets for blocks of statement, some statements) and M**LAB and fortran (e.g., indexing of arrays starts from 1).
 The project 
-[**_RLaB3_**](https://sourceforge.net/projects/rlabplus) 
+**_RLaB3_**
 provides a syntax update with some internal and organizational changes compared to 
 Ian Searle's [**_RLaB2_**](https://rlab.sourceforge.net).
 The projects support 32- and 64-bit linux systems, for AMD, Intel and arm/RaspberryPi.
