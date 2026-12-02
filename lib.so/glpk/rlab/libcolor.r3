@@ -1096,7 +1096,7 @@ cie.cmf.xyz = function(wlen_nm)
   rval = zeros(len(wlen_nm),3);
   for (i in 1:3)
   {
-    rval[;i] = linterp(wlen_nm, CIEXYZ_1931_TABLE[;1,(i+1)]);
+    rval[;i] = interp1d(wlen_nm, CIEXYZ_1931_TABLE[;1,(i+1)]);
   }
   return rval;
 };
@@ -1108,7 +1108,7 @@ cie.cmf.cie1964.xyz = function(wlen_nm)
   rval = zeros(len(wlen_nm),3);
   for (i in 1:3)
   {
-    rval[;i] = linterp(wlen_nm, CIEXYZ_1964_TABLE[;1,(i+1)]);
+    rval[;i] = interp1d(wlen_nm, CIEXYZ_1964_TABLE[;1,(i+1)]);
   }
   return rval;
 };
@@ -1116,13 +1116,13 @@ cie.cmf.cie1964.xyz = function(wlen_nm)
 // CIE (1924) Photopic V(λ)
 cie.photopic = function(wlen_nm)
 {
-  return linterp(wlen_nm, CIEPHOTOPIC_1924_TABLE);
+  return interp1d(wlen_nm, CIEPHOTOPIC_1924_TABLE);
 };
 
 // CIE (1951) Scotopic V'(λ)
 cie.scotopic = function(wlen_nm)
 {
-  return linterp(wlen_nm, CIESCOTOPIC_1951_TABLE);
+  return interp1d(wlen_nm, CIESCOTOPIC_1951_TABLE);
 };
 
 // CIE 1931 2-deg xyz chromaticity coordinates of individual
@@ -1131,9 +1131,9 @@ cie.cc = <<>>;
 cie.cc.xyz = function(wlen_nm)
 {
   rval = zeros(len(wlen_nm),3);
-  rval[;1] = linterp(wlen_nm, CIE1931_XYZ_FROM_WLENNM[;1,2]);
-  rval[;2] = linterp(wlen_nm, CIE1931_XYZ_FROM_WLENNM[;1,3]);
-  rval[;3] = linterp(wlen_nm, CIE1931_XYZ_FROM_WLENNM[;1,4]);
+  rval[;1] = interp1d(wlen_nm, CIE1931_XYZ_FROM_WLENNM[;1,2]);
+  rval[;2] = interp1d(wlen_nm, CIE1931_XYZ_FROM_WLENNM[;1,3]);
+  rval[;3] = interp1d(wlen_nm, CIE1931_XYZ_FROM_WLENNM[;1,4]);
   return rval;
 };
 
@@ -1145,7 +1145,7 @@ cie.cc.cie1964.xyz = function(wlen_nm)
   rval = zeros(len(wlen_nm),3);
   for (i in 1:3)
   {
-    rval[;i] = linterp(wlen_nm, CIE1964_XYZ_FROM_WLENNM[;1,(i+1)]);
+    rval[;i] = interp1d(wlen_nm, CIE1964_XYZ_FROM_WLENNM[;1,(i+1)]);
   }
   return rval;
 };
@@ -1175,7 +1175,7 @@ spectrum2xyz = function(a1,a2)
   xyz = zeros(1,3);
 
   // convert power spectrum to cie mesh:
-  irrd_wlen_mesh = linterp(cie.wlen_mesh, [wlen, irrd]);
+  irrd_wlen_mesh = interp1d(cie.wlen_mesh, [wlen, irrd]);
 
   // f(lambda) = [X(lambda), Y(lambda), Z(lambda)] .* irrd(lambda)
   dummy = irrd_wlen_mesh .* cie.cmf.xyz(cie.wlen_mesh);
@@ -1202,7 +1202,7 @@ spectrum2sigma = function(ps, lCRGB, a_sigmaCIE)
   CRGB = zeros(wlen_mesh.n, lCRGB.nc - 1);
   for (i in 1:lCRGB.nc-1)
   {
-    CRGB[;i] = linterp(wlen_mesh, lCRGB[;1,i+1]);
+    CRGB[;i] = interp1d(wlen_mesh, lCRGB[;1,i+1]);
   }
   XYZ_sigma = CRGB * a_sigmaCIE;
 

@@ -3,7 +3,7 @@
 //
 
 fns = ls("./eg*.r3");
-for (_jj in 1:(int(1000*uniform()) + 1))
+for (_jj in 1:(int(100*uniform()) + 1))
 {
   spinner();
   fn = shuffle(fns,1);
