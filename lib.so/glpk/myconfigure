@@ -1,0 +1,28 @@
+#!/bin/bash
+# myconfigure for rlabplus: glpk
+# (c) Marijan Kostrun, 2020
+
+#
+# figure out gcc compiler used in local rlab
+#
+gccver=`ls -l /usr/local/lib64/rlab3 | gawk -F "->" '{print $2}'`
+[ -z ${gccver} ]&& exit 1
+gccver=`echo $gccver | gawk -F "-" '{print $3}'`
+[ -z ${gccver} ]&& exit 1
+gccver=`echo $gccver | gawk -F "." '{print $1}'`
+[ -z ${gccver} ]&& exit 1
+gccver="${gccver/gcc/}"
+[ -z ${gccver} ]&& exit 1
+echo "using gcc with which rlab was built on this computer: CC=gcc-${gccver} -std=gnu11"
+export CC="gcc-${gccver} -std=gnu11"
+
+rm -rf ../libglpk-gcc-${gccver}.a 2>/dev/null
+
+./configure \
+  --enable-static     \
+  --with-pic          \
+  --with-gnu-ld       \
+  --enable-reentrant  \
+  --libdir=$PWD       \
+  $*
+
