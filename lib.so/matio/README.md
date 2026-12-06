@@ -20,7 +20,7 @@ rfile libmatio.so.r3
 ```
 at the beginning of your rlab-3 script If one is to use rlab-2, then the file's extension should be changed from .r3 to .r.
 
-The installed MATIO library provides functions
+The installed MATIO library provides _matopen_/_matclose_ and _matread_ and _matwrite_ functions where,
 1. _matopen_ - open MAT file for read or write.
 E.g., let string variable _fn_ contain available file with name filename, then
 ```
