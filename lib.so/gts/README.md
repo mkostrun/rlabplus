@@ -1,5 +1,5 @@
 ## [The GNU Triangulated Surface Library (GTS)](https://gts.sourceforge.net/)
-<p float="left">
+<p float="center">
   <img width="300" src="/lib.so/gts/rlab/fig//ball_bottom_cone.png" alt="Ice Cream Cone"/>
   <img width="300" src="/lib.so/gts/rlab/fig/mesh.png" alt="Mesh"/>
 </p>
