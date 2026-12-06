@@ -4,153 +4,161 @@
 //
 static(_LIB_NAME,fileaddr,_HOME_,_LIBD_);
 
-if (!exist(_LIB_NAME))
+if (exist(_LIB_NAME))
 {
-  _LIB_NAME = "gts";
+  EOF
+}
 
-  _HOME_ = getenv("HOME");
-  if(getenv("CPU") == "i686")
-  {
-    _LIBD_ = "/rlab/lib.so/"+_LIB_NAME+"/rlabplus_libgts.so";
-  }
-  else
-  {
-    _LIBD_ = "/rlab/lib.so/"+_LIB_NAME+"/rlabplus_lib64gts.so";
-  }
+_LIB_NAME = "gts";
+_HOME_ = getenv("HOME");
+if (finite(gccbuild)>0)
+{
+  GCCVER="-gcc-" + num2str(gccbuild);
+}
+else
+{
+  GCCVER = "";
+}
 
-  fileaddr = _HOME_ + _LIBD_ ;
+if(getenv("CPU") == "i686")
+{
+  _LIBD_ = "/rlab/lib.so/"+_LIB_NAME+"/rlabplus_lib"+_LIB_NAME+GCCVER+".so";
+}
+else
+{
+  _LIBD_ = "/rlab/lib.so/"+_LIB_NAME+"/rlabplus_lib64"+_LIB_NAME+GCCVER+".so";
+}
 
-  gts = <<>>;
-  gts.surface = <<>>;
-  gts.surface.calc = <<>>;
-  if (!exist(gts.surface.ls))
-  {
-    gts.surface.ls = dlopen(fileaddr, "ent_gts_surface_list");
-  }
-  if (!exist(gts.surface.new))
-  {
-    gts.surface.new = dlopen(fileaddr, "ent_gts_surface_new");
-  }
-  if (!exist(gts.surface.new))
-  {
-    gts.surface.modify = dlopen(fileaddr, "ent_gts_surface_modify");
-  }
-  if (!exist(gts.surface.from_vertices))
-  {
-    gts.surface.from_vertices = dlopen(fileaddr, "ent_gts_surface_from_vertices");
-  }
-  if (!exist(gts.surface.vertex))
-  {
-    gts.surface.vertex = dlopen(fileaddr, "ent_gts_surface_vertices");
-  }
-  if (!exist(gts.surface.export))
-  {
-    gts.surface.export = dlopen(fileaddr, "ent_gts_surface_export");
-  }
-  if (!exist(gts.surface.add_face))
-  {
-    gts.surface.add_face = dlopen(fileaddr, "ent_gts_surface_add_face");
-  }
-  if (!exist(gts.surface.add_point))
-  {
-    gts.surface.add_point = dlopen(fileaddr, "ent_gts_surface_add_point");
-  }
-  if (!exist(gts.surface.remove_face))
-  {
-    gts.surface.remove_face = dlopen(fileaddr, "ent_gts_surface_remove_face");
-  }
-  if (!exist(gts.surface.remove_surface))
-  {
-    gts.surface.remove_surface = dlopen(fileaddr, "ent_gts_surface_remove_surface");
-  }
-  if (!exist(gts.surface.copy))
-  {
-    gts.surface.copy = dlopen(fileaddr, "ent_gts_surface_copy");
-  }
-  if (!exist(gts.surface.merge))
-  {
-    gts.surface.merge = dlopen(fileaddr, "ent_gts_surface_merge");
-  }
-  if (!exist(gts.surface.intersect))
-  {
-    gts.surface.intersect = dlopen(fileaddr, "ent_gts_surface_intersect");
-  }
-  if (!exist(gts.surface.segment))
-  {
-    gts.surface.segment = dlopen(fileaddr, "ent_gts_segment_intersect_surface");
-  }
-  if (!exist(gts.surface.boolean))
-  {
-    gts.surface.boolean = dlopen(fileaddr, "ent_gts_surface_boolean");
-  }
-  if (!exist(gts.surface.is))
-  {
-    gts.surface.is = dlopen(fileaddr, "ent_gts_surface_is");
-  }
-  if (!exist(gts.surface.info))
-  {
-    gts.surface.info = dlopen(fileaddr, "ent_gts_surface_info");
-  }
-  if (!exist(gts.surface.calc.area))
-  {
-    gts.surface.calc.area = dlopen(fileaddr, "ent_gts_surface_calc_area");
-  }
-  if (!exist(gts.surface.calc.vol))
-  {
-    gts.surface.calc.vol = dlopen(fileaddr, "ent_gts_surface_calc_volume");
-  }
-  if (!exist(gts.surface.calc.center_of_mass))
-  {
-    gts.surface.calc.center_of_mass = dlopen(fileaddr, "ent_gts_surface_calc_center_of_mass");
-  }
-  if (!exist(gts.surface.calc.center_of_area))
-  {
-    gts.surface.calc.center_of_area = dlopen(fileaddr, "ent_gts_surface_calc_center_of_area");
-  }
-  if (!exist(gts.surface.stat))
-  {
-    gts.surface.stat = dlopen(fileaddr, "ent_gts_surface_stats");
-  }
-  if (!exist(gts.surface.qstat))
-  {
-    gts.surface.qstat = dlopen(fileaddr, "ent_gts_surface_qstats");
-  }
-  if (!exist(gts.surface.writem))
-  {
-    gts.surface.writem = dlopen(fileaddr, "ent_gts_surface_writem");
-  }
-  if (!exist(gts.surface.for_each_vertex))
-  {
-    gts.surface.for_each_vertex = dlopen(fileaddr, "ent_gts_surface_foreach_vertex");
-  }
-  if (!exist(gts.surface.for_each_edge))
-  {
-    gts.surface.for_each_edge = dlopen(fileaddr, "ent_gts_surface_foreach_edge");
-  }
-  if (!exist(gts.surface.for_each_face))
-  {
-    gts.surface.for_each_face = dlopen(fileaddr, "ent_gts_surface_foreach_face");
-  }
-  if (!exist(gts.surface.for_each_face_remove))
-  {
-    gts.surface.for_each_face_remove = dlopen(fileaddr, "ent_gts_surface_foreach_face_remove");
-  }
-  if (!exist(gts.surface.tessellate))
-  {
-    gts.surface.tessellate = dlopen(fileaddr, "ent_gts_surface_tessellate");
-  }
- if (!exist(gts.surface.readm))
-  {
-    gts.surface.readm = dlopen(fileaddr, "ent_gts_surface_readm");
-  }
-  if (!exist(gts.surface.threshold))
-  {
-    gts.surface.threshold = dlopen(fileaddr, "ent_gts_surface_threshold");
-  }
+fileaddr = _HOME_ + _LIBD_ ;
 
-  clear(fileaddr,_HOME_,_LIBD_);
+gts = <<>>;
+gts.surface = <<>>;
+gts.surface.calc = <<>>;
+if (!exist(gts.surface.ls))
+{
+  gts.surface.ls = dlopen(fileaddr, "ent_gts_surface_list");
+}
+if (!exist(gts.surface.new))
+{
+  gts.surface.new = dlopen(fileaddr, "ent_gts_surface_new");
+}
+if (!exist(gts.surface.new))
+{
+  gts.surface.modify = dlopen(fileaddr, "ent_gts_surface_modify");
+}
+if (!exist(gts.surface.from_vertices))
+{
+  gts.surface.from_vertices = dlopen(fileaddr, "ent_gts_surface_from_vertices");
+}
+if (!exist(gts.surface.vertex))
+{
+  gts.surface.vertex = dlopen(fileaddr, "ent_gts_surface_vertices");
+}
+if (!exist(gts.surface.export))
+{
+  gts.surface.export = dlopen(fileaddr, "ent_gts_surface_export");
+}
+if (!exist(gts.surface.add_face))
+{
+  gts.surface.add_face = dlopen(fileaddr, "ent_gts_surface_add_face");
+}
+if (!exist(gts.surface.add_point))
+{
+  gts.surface.add_point = dlopen(fileaddr, "ent_gts_surface_add_point");
+}
+if (!exist(gts.surface.remove_face))
+{
+  gts.surface.remove_face = dlopen(fileaddr, "ent_gts_surface_remove_face");
+}
+if (!exist(gts.surface.remove_surface))
+{
+  gts.surface.remove_surface = dlopen(fileaddr, "ent_gts_surface_remove_surface");
+}
+if (!exist(gts.surface.copy))
+{
+  gts.surface.copy = dlopen(fileaddr, "ent_gts_surface_copy");
+}
+if (!exist(gts.surface.merge))
+{
+  gts.surface.merge = dlopen(fileaddr, "ent_gts_surface_merge");
+}
+if (!exist(gts.surface.intersect))
+{
+gts.surface.intersect = dlopen(fileaddr, "ent_gts_surface_intersect");
+}
+if (!exist(gts.surface.segment))
+{
+  gts.surface.segment = dlopen(fileaddr, "ent_gts_segment_intersect_surface");
+}
+if (!exist(gts.surface.boolean))
+{
+  gts.surface.boolean = dlopen(fileaddr, "ent_gts_surface_boolean");
+}
+if (!exist(gts.surface.is))
+{
+  gts.surface.is = dlopen(fileaddr, "ent_gts_surface_is");
+}
+if (!exist(gts.surface.info))
+{
+  gts.surface.info = dlopen(fileaddr, "ent_gts_surface_info");
+}
+if (!exist(gts.surface.calc.area))
+{
+  gts.surface.calc.area = dlopen(fileaddr, "ent_gts_surface_calc_area");
+}
+if (!exist(gts.surface.calc.vol))
+{
+  gts.surface.calc.vol = dlopen(fileaddr, "ent_gts_surface_calc_volume");
+}
+if (!exist(gts.surface.calc.center_of_mass))
+{
+  gts.surface.calc.center_of_mass = dlopen(fileaddr, "ent_gts_surface_calc_center_of_mass");
+}
+if (!exist(gts.surface.calc.center_of_area))
+{
+  gts.surface.calc.center_of_area = dlopen(fileaddr, "ent_gts_surface_calc_center_of_area");
+}
+if (!exist(gts.surface.stat))
+{
+  gts.surface.stat = dlopen(fileaddr, "ent_gts_surface_stats");
+}
+if (!exist(gts.surface.qstat))
+{
+  gts.surface.qstat = dlopen(fileaddr, "ent_gts_surface_qstats");
+}
+if (!exist(gts.surface.writem))
+{
+  gts.surface.writem = dlopen(fileaddr, "ent_gts_surface_writem");
+}
+if (!exist(gts.surface.for_each_vertex))
+{
+  gts.surface.for_each_vertex = dlopen(fileaddr, "ent_gts_surface_foreach_vertex");
+}
+if (!exist(gts.surface.for_each_edge))
+{
+  gts.surface.for_each_edge = dlopen(fileaddr, "ent_gts_surface_foreach_edge");
+}
+if (!exist(gts.surface.for_each_face))
+{
+  gts.surface.for_each_face = dlopen(fileaddr, "ent_gts_surface_foreach_face");
+}
+if (!exist(gts.surface.for_each_face_remove))
+{
+  gts.surface.for_each_face_remove = dlopen(fileaddr, "ent_gts_surface_foreach_face_remove");
+}
+if (!exist(gts.surface.tessellate))
+{
+  gts.surface.tessellate = dlopen(fileaddr, "ent_gts_surface_tessellate");
+}
+if (!exist(gts.surface.readm))
+{
+  gts.surface.readm = dlopen(fileaddr, "ent_gts_surface_readm");
+}
+if (!exist(gts.surface.threshold))
+{
+  gts.surface.threshold = dlopen(fileaddr, "ent_gts_surface_threshold");
+}
 
-} // if (!exist(_LIB_NAME))
 
 //
 //
@@ -282,6 +290,7 @@ gts.surface.remove_rectangle2 = function(s1, sr)
   return gts.surface.for_each_face_remove(s1, _triange_in_polygon, h.v);
 };
 
+clear(fileaddr,_HOME_,_LIBD_);
 
 
 

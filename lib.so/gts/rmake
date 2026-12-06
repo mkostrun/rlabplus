@@ -1,41 +1,74 @@
 #!/bin/bash
-# rmake for rlabplus: gpib
-# (c) Marijan Kostrun, 2006, 2010
+# rmake for rlabplus: matio
+# (c) Marijan Kostrun, 2019, 2026
+PROJSRC=gts
+RPROJSRC=r_gts
 
-# rlab source location
+#
+# figure out gcc compiler used in local rlab
+#
+gccver=`ls -l /usr/local/lib64/rlab3 | gawk -F "->" '{print $2}'`
+[ -z ${gccver} ]&& exit 1
+gccver=`echo $gccver | gawk -F "-" '{print $3}'`
+[ -z ${gccver} ]&& exit 1
+gccver=`echo $gccver | gawk -F "." '{print $1}'`
+[ -z ${gccver} ]&& exit 1
+gccver="${gccver/gcc/}"
+[ -z ${gccver} ]&& exit 1
+echo "using gcc with which rlab was built on this computer: CC=gcc-${gccver} -std=gnu11"
+export CC="gcc-${gccver} -std=gnu11"
+
+# rlab includes location after systemwide installation
 RLAB_SDK=/usr/local/include/rlab
 
-# garbage collector include directory. part of the rlab source tree.
+# garbage collector include directory. part of the rlab includes
 GC_RLAB=$RLAB_SDK/gc
 
-# gts library:
 HOSTTYPE=`uname -i`
-GTS_AR=libgts.a
 if [ "$HOSTTYPE" = "x86_64" ]; then
-  GTS_SO=/usr/lib64/libgts.so
-  GTS_RLAB_SO=rlabplus_lib64gts.so
+  LIB_TYPE="64"
+  LIB_RLAB_SO=rlabplus_lib64${PROJSRC}-gcc-${gccver}.so
 else
-#GTS_SO=/usr/lib/libgts.so
-  GTS_RLAB_SO=rlabplus_libgts.so
+  LIB_TYPE=
+  LIB_RLAB_SO=rlabplus_lib${PROJSRC}-gcc-${gccver}.so
+fi
+
+#
+#
+#
+INCLUDE_DIR=./${PROJSRC}/include/
+LIBNAME_A=lib${LIB_TYPE}${PROJSRC}-gcc-${gccver}.a
+LIB_A=./${PROJSRC}/src/.libs/lib${PROJSRC}.a
+
+echo "building ${PROJSRC} library from static library ${LIBNAME_A}"
+echo "rlab shared library is ${LIB_RLAB_SO}"
+
+# MATIO static library should exist for 'rmake' to succeed
+if ! [ -f ${LIBNAME_A} ]; then
+  export PROJSRC LIBNAME_A
+  echo "Static ${PROJSRC} library ${LIBNAME_A} does not exist: doing configure and make"
+  cd ${PROJSRC};
+  make clean;
+  ./myconfigure
+  make -j12
+  cd ..
+  cp ${LIB_A} ${LIBNAME_A}
+else
+  echo "Static library ${LIBNAME_A} exists: building shared object library for rlab"
 fi
 
 # create so
-# note: CFLAGS have to be the same as those used in building the rlab
-cd gts; make; cd ..
-echo "Building GTS bindings for rlabplus:"
-# rc=`gcc $CFLAGS -fPIC -c rlabplus_gts.c -I$RLAB_SDK -I$GC_RLAB -I/usr/include/glib-2.0/ -I./include/ 2>&1`
+#   it will contain static GTS and the rlab wrappers as shared object library
+#   so it will not depend on the system wide (if any) installation of GTS
+echo "Building ${LIB_RLAB_SO} bindings for rlab:"
 INCGLIB=`pkg-config --cflags glib-2.0`
-rc=`gcc $CFLAGS -fPIC -c rlabplus_gts.c -I$RLAB_SDK -I$GC_RLAB \
-  ${INCGLIB} -I./include/`
+rc=`${CC} ${CFLAGS} -fPIC -c r_gts.c -I$RLAB_SDK -I$GC_RLAB ${INCGLIB} -I${INCLUDE_DIR}`
 iserr=`echo $rc | grep error`
 [ -z "$iserr" ] || (echo "Errors occurred: Cannot continue!"; exit 2)
 if [ -z "$iserr" ]; then
   echo -n "Building shared library . "
-#   gcc -Wall -shared -fPIC -o $GTS_RLAB_SO rlabplus_gts.o $GTS_SO
-#   gcc -Wl,--whole-archive $GTS_AR --shared -fPIC -o $GTS_RLAB_SO rlabplus_gts.o
-# qhull:   gcc -shared -o $GTS_RLAB_SO  rlabplus_gts.o -Wl,--whole-archive ${GTS_AR} -Wl,--no-whole-archive -lqhull_r
-
-# with macro definition:
-  gcc -shared -o $GTS_RLAB_SO  rlabplus_gts.o -Wl,--whole-archive ${GTS_AR} -Wl,--no-whole-archive
+  ${CC} -shared -o $LIB_RLAB_SO r_gts.o -Wl,--whole-archive ${LIBNAME_A} -Wl,--no-whole-archive
+  rm -rf *.o 1>/dev/null 2>&1
   echo " . Done!"
 fi
+
