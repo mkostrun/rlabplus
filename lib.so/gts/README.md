@@ -2,7 +2,7 @@
 <p float="center">
   <img width="250" src="/lib.so/gts/rlab/fig//ball_bottom_cone.png" alt="Ice Cream Cone"/>
   <img width="250" src="/lib.so/gts/rlab/fig/mesh.png" alt="Mesh"/>
-  <img width="250" src="/lib.so/gts/rlab/fig/plane_with_hole.png" alt="Plane"/>
+  <img width="500" src="/lib.so/gts/rlab/fig/plane_with_hole.png" alt="Plane"/>
 </p>
 ![GTS](https://gts.sourceforge.net/) is an Open Source Free Software Library intended to provide a set of useful functions to deal with 3D surfaces meshed with interconnected triangles. The source code is available free of charge under the Free Software LGPL license.
 The code is written entirely in C with an object-oriented approach based mostly on the design of GTK+. Careful attention is paid to performance related issues as the initial goal of GTS is to provide a simple and efficient library to scientists dealing with 3D computational surface meshes. 
