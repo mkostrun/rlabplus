@@ -155,7 +155,9 @@ which reads all the named variables into the _rlab_ variable space; and
 >> matread(fn, x);
 ```
 which will read all the named variables from file into the _rlab_ variable _x_. If a varible _x_ was to be used in repeated executions of a script, then it is good practice to do _clear(x)_ before loading a content of MAT file into it - this deletes its previous content indisciminantly (otherwise, _rlab_ will update the fields of _x_ that appear in the file, and leave all the other intact).
+
 **Remark 1**: _matread_ reads an entire content of a file into the variable space or into the variable _x_. 
+
 **Remark 2**: User need not use _matopen_ / _matclose_ necessarily, in which case _rlab_ will internally open the file, read its content, then close the file.
 
 4. _matwrite_
