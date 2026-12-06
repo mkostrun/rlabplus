@@ -1,1 +1,1 @@
-![Idelized Ice Cream Cone, where mesh was computed in _rlab_ and rendered using _geomview_ then exported as ps, and then converted to png through ghostscript](lib.so/gts/rlab/fig/ball_bottom_cone.png)
+![Idelized Ice Cream Cone, where mesh was computed in _rlab_ and rendered using _geomview_ then exported as ps, and then converted to png through ghostscript](https://github.com/mkostrun/rlabplus/blob/main/lib.so/gts/rlab/fig/ball_bottom_cone.png)
