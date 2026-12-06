@@ -68,7 +68,7 @@ static int nrfile = 0;          // Number of open M-files
 //
 static Mfile * mfile_Create (void)
 {
-  Mfile *new = (Mfile *) GC_MALLOC (sizeof (Rfile));
+  Mfile *new = (Mfile *) GC_MALLOC (sizeof (Mfile));
   if (new == 0)
     rerror ("out of memory");
 
@@ -194,7 +194,7 @@ static Mfile * get_mfile_ds (char * name, int mmode, char *header)
       return (rf);
     }
     fprintf(stderr, THIS_FUNCTION
-        ": File %s is already opened. Conflicting file access mode: " );
+        ": File %s is already opened. Conflicting file access mode: ", name );
     rerror("Cannot continue!\n" );
   }
 
@@ -288,7 +288,7 @@ static int rlab_matio_is_double(enum matio_types type)
 
 static double rlab_matio_get_double(enum matio_types type, void *data)
 {
-  double rval=0/0;
+  double rval=create_nan();
   switch ( type )
   {
     case MAT_T_DOUBLE:
@@ -305,7 +305,7 @@ static double rlab_matio_get_double(enum matio_types type, void *data)
 
 static int rlab_matio_get_int(enum matio_types type, void *data)
 {
-  int rval=0/0;
+  int rval=create_nan();
   switch ( type )
   {
     case MAT_T_INT64:
@@ -437,40 +437,38 @@ static MD * rlab_matio_get_number_matrix(matvar_t *matvar)
 static MD * rlab_matio_get_char_matrix(matvar_t *matvar)
 {
   MD *w=0;
-  size_t i, j, stride, idx, len;
+  size_t i, j, stride, idx, slen, nstrs;
   int nr, nc;
+  char *inp_buffer = rlab_string_buffer;
+
+  if ( !matvar)
+  {
+    return NULL;
+  }
 
   if ( !matvar->data )
   {
     return NULL;
   }
 
-  // figure out the size of the array
-  nr = matvar->dims[0];
+  // figure out the size of the string matrix:
+  //  nr=1:   free string
+  //  nr>1:   stacked strings of equal length
+  nr   = matvar->dims[0];
+  slen = matvar->dims[1];
+  unsigned char *data = (unsigned char *) matvar->data;
   stride = Mat_SizeOf(matvar->data_type);
-  if ( matvar->rank == 2 )
-  {
-    stride *= matvar->dims[1];
-  }
-  if ( matvar->rank == 3 )
-  {
-    stride *= matvar->dims[2];
-  }
 
   w = mds_Create(nr, 1);
-  char * str_4_copy=0;
-  unsigned char *data = (unsigned char *) matvar->data;
   for (i=0; i<nr; i++)
   {
-    str_4_copy = GC_malloc((stride+1)*sizeof(unsigned char));
-    for (j=0;j<stride;j++)
+    for (j=0; j<slen; j++)
     {
-      str_4_copy[j] = data[i+nr*j];
+      inp_buffer[j] = data[stride*(slen*i+j)];
     }
-    str_4_copy[stride] = 0;
-    MdsV0(w,i) = str_4_copy;
+    inp_buffer[j] = 0x00;
+    MdsV0(w,i) = cpstr(inp_buffer);
   }
-
   return (MD *) w;
 }
 
@@ -499,7 +497,7 @@ static void follow_struct_cell(matvar_t *matvar, void *parent_ptr, int bclass, i
   int nfields, i, j, len, nr, nc;
   size_t nmemb, ncells;
 
- //printf("follow_struct_cell: In\n");
+  //printf("follow_struct_cell: In\n");
 
   switch ( matvar->class_type )
   {
@@ -512,16 +510,17 @@ static void follow_struct_cell(matvar_t *matvar, void *parent_ptr, int bclass, i
     case MAT_C_INT16:
     case MAT_C_UINT16:
     case MAT_C_INT8:
-     //printf("MD num\n");
+      //printf("follow_struct_cell: MD num\n");
       w = rlab_matio_get_number_matrix(matvar);
       e = ent_Assign_Rlab_MD (w);
       if (bclass == BTREE)
       {
+        //printf("follow_struct_cell: MD num: btree\n");
         node = btree_FindNode ((Btree *)parent_ptr, matvar->name);
         if (node)
         {
-          Ent *E = var_ent(node->ent);
-          ent_Destroy (E);
+          Ent *E = var_ent(node);
+          ent_Clean (E);
           listNode_AttachEnt(node, e);
           ent_IncRef (e);
         }
@@ -530,10 +529,11 @@ static void follow_struct_cell(matvar_t *matvar, void *parent_ptr, int bclass, i
       }
       else if (bclass == MATRIX_DENSE_ENTITY)
       {
+        //printf("follow_struct_cell: MDE : \n");
         Ent *E = MdeV0((MDE*)parent_ptr, idx);
         if (E)
         {
-          ent_Destroy (E);
+          ent_Clean(E);
         }
         MdeV0((MDE*)parent_ptr, idx) = e;
         ent_IncRef (e);
@@ -541,36 +541,46 @@ static void follow_struct_cell(matvar_t *matvar, void *parent_ptr, int bclass, i
       break;
 
     case MAT_C_CHAR:
-     //printf("MD str\n");
+      //printf("follow_struct_cell: MD str\n");
       w = rlab_matio_get_char_matrix(matvar);
+      //printf("Got MDS w: [%i]\n", SIZE(w));
+      //mds_Print((MDS*) w, stdout);
       e = ent_Assign_Rlab_MD (w);
       if (bclass == BTREE)
       {
+        //printf("Got MDS w in tree:1\n");
         node = btree_FindNode ((Btree *)parent_ptr, matvar->name);
         if (node)
         {
-          Ent *E = var_ent(node->ent);
-          ent_Destroy (E);
+          Ent *E = var_ent(node);
+          ent_Clean (E);
           listNode_AttachEnt(node, e);
           ent_IncRef (e);
         }
         else
           install((Btree *)parent_ptr, matvar->name, e);
+        //printf("Got MDS w in tree:2\n");
       }
       else if (bclass == MATRIX_DENSE_ENTITY)
       {
+        //printf("Got MDS w in MDE: 1 E(%i,%i) %i\n", MNR(parent_ptr), MNC(parent_ptr), idx);
         Ent *E = MdeV0((MDE*)parent_ptr, idx);
+        //printf("Got MDS w in MDE: 2\n");
         if (E)
         {
-          ent_Destroy (E);
+          //printf("Got MDS w in MDE: 3: E=%p (%i)\n", E, E->refc);
+          ent_Clean(E);
+          //printf("Got MDS w in MDE: 3\n");
         }
         MdeV0((MDE*)parent_ptr, idx) = e;
+        //printf("Got MDS w in MDE: 4\n");
         ent_IncRef (e);
+        //printf("Got MDS w in MDE: 5\n");
       }
       break;
 
     case MAT_C_STRUCT:
-      //printf("name: %p, %s\n", matvar->name, matvar->name);
+      //printf(": %p, %s\n", matvar->name, matvar->name);
       if (bclass == BTREE)
       {
         //printf("parent is btree\n");
@@ -607,7 +617,7 @@ static void follow_struct_cell(matvar_t *matvar, void *parent_ptr, int bclass, i
       }
       else if (bclass == MATRIX_DENSE_ENTITY)
       {
-       //printf("parent is cell\n");
+        //printf("parent is cell\n");
         bnew = btree_Create();
         e = ent_Assign_Rlab_BTREE (bnew);
        //printf("a: %p, %i: e=%p\n", parent_ptr, idx, e);
@@ -653,6 +663,7 @@ static void follow_struct_cell(matvar_t *matvar, void *parent_ptr, int bclass, i
       {
         node = btree_FindNode ((Btree *)parent_ptr, matvar->name);
         // check the type of node:
+
         //printf("cell/btree: matvar name=%s: node=%p\n", matvar->name, node);
 
         if (!node)
@@ -680,7 +691,7 @@ static void follow_struct_cell(matvar_t *matvar, void *parent_ptr, int bclass, i
             mdenew =  mde_Create (nr, nc);
             Ent *enew = ent_Assign_Rlab_MDE(mdenew);
             ent_IncRef(enew);
-            listNode_AttachEnt   (node, enew);
+            listNode_AttachEnt (node, enew);
           }
         }
         //printf("cell/btree: mdenew=%p\n", mdenew);
@@ -778,7 +789,7 @@ Ent * ent_matio_read (int nargs, Datum args[])
     else
     {
       /* Destroy it, and create a list. */
-      ent_Destroy (e2);
+      ent_Clean(e2);
 
       e2 = ent_Create ();
       symtab = btree_Create ();
@@ -788,6 +799,8 @@ Ent * ent_matio_read (int nargs, Datum args[])
       listNode_AttachEnt (arg2.u.ptr, e2);
     }
   }
+
+  // printf(THIS_SOLVER ": 1\n");
 
  //printf("3\n");
 
@@ -800,11 +813,15 @@ Ent * ent_matio_read (int nargs, Datum args[])
     goto _exit;
   }
 
+  // printf(THIS_SOLVER ": 2\n");
+
  //printf("4\n");
   char *address=0;
   matvar_t *matvar;
   while ( (matvar = Mat_VarReadNext(rf->mat)) != NULL )
   {
+    // printf(THIS_SOLVER ": 3\n");
+
     switch ( matvar->class_type )
     {
       case MAT_C_DOUBLE:
@@ -817,17 +834,21 @@ Ent * ent_matio_read (int nargs, Datum args[])
       case MAT_C_UINT16:
       case MAT_C_INT8:
       case MAT_C_UINT8:
+        //printf(THIS_SOLVER ": 3.a\n");
         w = rlab_matio_get_number_matrix(matvar);
         if (w)
         {
           node = btree_FindNode (symtab, matvar->name);
           if (node)
           {
-            Ent *E = var_ent(node->ent);
-            ent_Destroy (E);
+            //Ent *E = var_ent(node->ent);
+
+            Ent *E = var_ent(node);
+            ent_Clean (E);
             E = ent_Assign_Rlab_MD (w);
             listNode_AttachEnt(node, E);
             ent_IncRef (E);
+            // printf(THIS_SOLVER ": 4\n");
           }
           else
             install(symtab, matvar->name, ent_Assign_Rlab_MD (w));
@@ -835,14 +856,15 @@ Ent * ent_matio_read (int nargs, Datum args[])
         break;
 
       case MAT_C_CHAR:
+        //printf(THIS_SOLVER ": 3.b\n");
         w = rlab_matio_get_char_matrix(matvar);
         if (w)
         {
           node = btree_FindNode (symtab, matvar->name);
           if (node)
           {
-            Ent *E = var_ent(node->ent);
-            ent_Destroy (E);
+            Ent *E = var_ent(node);
+            ent_Clean(E);
             E = ent_Assign_Rlab_MD (w);
             listNode_AttachEnt(node, E);
             ent_IncRef (E);
@@ -854,11 +876,12 @@ Ent * ent_matio_read (int nargs, Datum args[])
 
       case MAT_C_STRUCT:
       case MAT_C_CELL:
-       //printf("4-1\n");
+        //printf(THIS_SOLVER ": 3.c\n");
         follow_struct_cell(matvar, symtab, BTREE, 0);
         break;
 
       default:
+        //printf(THIS_SOLVER ": 3.d\n");
         fprintf(stdout, "Matlab variable type %s not yet supported\n",
                mxclass[matvar->class_type]);
         break;
@@ -954,7 +977,7 @@ Ent * ent_matio_open (int nargs, Datum args[])
     e3 = bltin_get_ent (args[2]);
     if (ent_type (e3) == BTREE)
     {
-      // buffer_size
+      // version
       node = btree_FindNode (ent_data (e3), "version");
       if (node != 0)
       {
