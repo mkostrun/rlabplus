@@ -94,7 +94,7 @@ for (s in members(x))
 }
 
 ```
-Notice that _rlab/data_ directory contains some public [pofacet](https://www.mathworks.com/matlabcentral/fileexchange/50602-pofacets4-5) matlab files, that is, representation of various 3-D objects.
+Notice that _rlab/data_ directory contains some public [pofacet](https://www.mathworks.com/matlabcentral/fileexchange/50602-pofacets4-5) matlab files, that is, representation of various 3-D objects. One can check _rlab.so/gts_ to check _rlab_ rendition of files using _geomview_ or _gnuplot_.
 
 #### 3.2 Write Some Atomic Data to MAT File
 
