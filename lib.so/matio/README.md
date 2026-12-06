@@ -205,7 +205,7 @@ for (s in members(x))
 }
 
 ```
-Notice that _rlab/data_ directory contains some public pofacet matlab files, that is, representation of various 3-D objects that one can shoot at, first with radar than with missiles.
+Notice that _rlab/data_ directory contains some public [pofacet](https://www.mathworks.com/matlabcentral/fileexchange/50602-pofacets4-5) matlab files, that is, representation of various 3-D objects.
 
 #### 3.2 Write Some Atomic Data to MAT File
 
