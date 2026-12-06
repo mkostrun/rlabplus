@@ -4,124 +4,13 @@ The MATIO (Matlab Input/Output) is an open-source C library for reading and writ
 
 ### 1. building shared object library for rlab
 
-To use MATIO with rlab it is necessary to download the MATIO the current archive and unpack it in the _matio_ subdirectory in the rlab library tree. _rlab_ source tree provides a shell sub-script _rlab-build-matio-for-rmake_ to build the static library with all the necessary parameters. Required are the libraries _libz_ and _libhdf_. Please notice that in the script below opensuse versioning of gcc is implied where multiple gcc's can coexist on the same system, each being called gcc-XX, where XX is the version.
-```
-#!/bin/sh
-# script: rlab-build-matio-for-rmake.sh
-#    builds matio using the variables exported by the calling script rmake
-#    tested on matio-1.6.0 and earlier versions
+To use MATIO with rlab it is necessary to download the MATIO the current archive and unpack it in the _matio_ subdirectory in the rlab library tree. _rlab_ source tree provides a shell sub-script _rlab-build-matio-for-rmake_ to build the static library with all the necessary parameters. Required are the libraries _libz_ and _libhdf_. Please notice that the script implements opensuse versioning of gcc where multiple gcc's can coexist on the same system, each being called gcc-XX, where XX is the version.
 
-[ -z "${PROJSRC}" ]&& exit
-[ -z "${LIBNAME_A}" ]&& exit
-
-LIBA=./${PROJSRC}/src/.libs/lib${PROJSRC}.a
-
-rm ${LIBA} 2>/dev/null
-cd ${PROJSRC}
-make clean
-cd ..
-
-
-if ! [ -f ${LIBNAME_A} ]; then
-  echo "Static MATIO library ${LIBNAME_A} does not exist: Building it"
-  cd ${PROJSRC}
-  if ! [ -x ./configure ]; then
-    # this has to be done because configure build script sux
-    echo -n "To generating 'configure' file for matio build"
-    echo    "execute ./autogen.sh in ${PROJSRC} directory"
-    exit 1
-  fi
-  make clean
-  ./configure \
-    --enable-gnu-ld \
-    --enable-static \
-    --disable-shared \
-    --enable-mat73=yes \
-    --enable-extended-sparse=yes \
-    --enable-mcos=yes
-  make -j8
-  cd ..
-  echo "Done!"
-fi
-
-if ! [ -f ${LIBNAME_A} ]; then
-  # put static matio library where rlab can build its shared library with it
-  cp ${LIBA} ./${LIBNAME_A}
-fi
-
-if ! [ -f ${LIBNAME_A} ]; then
-  echo "Horrible internal error: Help! I need somebody! Help! Just anybody!"
-  exit 1
-fi
-
-echo "We should be ready for 'rmake' now!"
-
-```
-then execute
+To build _rlab_ shared library, execute
 ```
 # ./rmake
 ```
-The script _rmake_ is given below
-```
-#!/bin/bash
-# rmake for rlabplus: matio
-# (c) Marijan Kostrun, 2022, 2026
-PROJSRC=matio
-RPROJSRC=r_matio
-
-# figure out gcc compiler used in local rlab
-gccver=`ls -l /usr/local/lib64/rlab3 | gawk -F "->" '{print $2}'`
-[ -z ${gccver} ]&& exit 1
-gccver=`echo $gccver | gawk -F "-" '{print $3}'`
-[ -z ${gccver} ]&& exit 1
-gccver=`echo $gccver | gawk -F "." '{print $1}'`
-[ -z ${gccver} ]&& exit 1
-gccver="${gccver/gcc/}"
-[ -z ${gccver} ]&& exit 1
-echo "using gcc with which rlab was built on this computer: CC=gcc-${gccver} -std=gnu11"
-export CC="gcc-${gccver} -std=gnu11"
-
-# rlab includes location after systemwide installation
-RLAB_SDK=/usr/local/include/rlab
-
-# garbage collector include directory. part of the rlab includes
-GC_RLAB=$RLAB_SDK/gc
-
-HOSTTYPE=`uname -i`
-if [ "$HOSTTYPE" = "x86_64" ]; then
-  LIB_RLAB_SO=rlabplus_lib64${PROJSRC}-gcc-${gccver}.so
-else
-  LIB_RLAB_SO=rlabplus_lib${PROJSRC}-gcc-${gccver}.so
-fi
-
-INCLUDE_DIR=./${PROJSRC}/src/
-LIBNAME_A=lib${PROJSRC}-gcc-${gccver}.a
-
-echo "building ${PROJSRC} library from downloaded static library ${LIBNAME_A}"
-echo "rlab shared library is ${LIB_RLAB_SO}"
-
-# MATIO static library should exist for 'rmake' to succeed
-if ! [ -f ${LIBNAME_A} ]; then
-  export PROJSRC LIBNAME_A
-  echo "Static MATIO library ${LIBNAME_A} does not exist: executing ./rlab-build-matio-for-rmake.sh"
-  ./rlab-build-matio-for-rmake.sh
-fi
-
-# create so
-#   it will contain static MATIO and the rlab wrappers as shared object library
-#   so it will not depend on the system wide (if any) installation of matio
-echo "Building MATIO bindings for rlabplus:"
-rc=`${CC} ${CFLAGS} -fPIC -c ${RPROJSRC}.c -I${RLAB_SDK} -I${GC_RLAB} -I${INCLUDE_DIR}`
-iserr=`echo $rc | grep error`
-[ -z "$iserr" ] || (echo "Errors occurred: Cannot continue!"; exit 2)
-if [ -z "$iserr" ]; then
-  echo -n "Building shared library . "
-  rc=`${CC} -shared -o ${LIB_RLAB_SO} ${RPROJSRC}.o -Wl,--whole-archive ${LIBNAME_A} -Wl,--no-whole-archive -lz -lhdf5`
-  [ -z "$iserr" ] || (echo $rc; echo "Errors occurred: Cannot continue!"; exit 2)
-  rm -rf *.o 1>/dev/null 2>&1
-  echo " . Done!"
-fi
-```
+which will build MATIO,and then build shared library.
 
 ### 2. MATIO in rlab
 
